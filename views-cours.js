@@ -1,0 +1,354 @@
+// Écrans des cours : Junia, chapitre, lecteur de cartes, CPGE, TOEIC, révisions, progression.
+import * as S from "./store.js";
+import * as P from "./progress.js";
+import * as PL from "./planning.js";
+import * as CT from "./content.js";
+import { ETAPES, SUITE, TEST_PASSAGE, annee1 } from "./cpge-catalog.js";
+import { TOEIC_INFO, niveauTest, niveauEstime } from "./toeic.js";
+import { esc, md, blocks, askClaudeUrl, plain, LEGENDE_TEXTE } from "./render.js";
+import { runQuiz, renderQuestion, feedbackHtml, shuffle } from "./quiz.js";
+import { top, mount, go, toast, modal, tag, bar } from "./ui.js";
+
+const statutTag = (ch) => (ch.statut === "verifie" ? tag("vérifié", "vert") : tag("à vérifier", "orange"));
+const moduleLabel = (ch) => (ch.module === "cpge" ? `CPGE ${ch.fil || ""}`.trim() : ch.module === "toeic" ? "Anglais (TOEIC)" : "Junia");
+
+function chapterRow(ch, extra = "") {
+  const pct = P.chapterPct(ch);
+  return `<div class="box click" data-go="chap/${encodeURIComponent(ch.id)}"><div class="row"><div class="grow"><div style="font-weight:700">${esc(ch.titre)}</div><div class="small">${esc(ch.matiere || "")} · ${ch.notions.length} notions · ${pct} % acquis</div></div>${extra}</div><div style="margin-top:8px">${bar(pct, pct === 100)}</div></div>`;
+}
+
+// ================= JUNIA =================
+export function viewJunia() {
+  const chs = CT.juniaChapters().map((c) => CT.getChapter(c.id));
+  const withDs = chs.map((ch) => ({ ch, ds: PL.nextDSForChapter(ch.id) }));
+  withDs.sort((a, b) => (a.ds && b.ds ? a.ds.start.localeCompare(b.ds.start) : a.ds ? -1 : b.ds ? 1 : (a.ch.matiere || "").localeCompare(b.ch.matiere || "") || a.ch.titre.localeCompare(b.ch.titre)));
+  const dsTag = (ds) => { if (!ds) return ""; const d = P.daysUntil(ds.start); return tag(`DS ${d <= 0 ? "aujourd'hui" : d === 1 ? "demain" : `dans ${d} j`}`, d <= 7 ? "rouge" : "orange"); };
+  const avecDs = withDs.filter((x) => x.ds), autres = withDs.filter((x) => !x.ds);
+  const parMatiere = {};
+  autres.forEach((x) => (parMatiere[x.ch.matiere || "Autres"] ||= []).push(x.ch));
+  mount(top("Junia", { backBtn: false }) +
+    `<div class="box click acc" data-go="toeic"><div class="row"><div class="grow"><div class="big">Anglais · préparation TOEIC</div><div class="small">Objectif ${TOEIC_INFO.objectif} points (B2)</div></div><span>›</span></div></div>` +
+    (avecDs.length ? `<div class="label">À réviser en priorité (DS à venir)</div>` + avecDs.map((x) => chapterRow(x.ch, dsTag(x.ds))).join("") : "") +
+    Object.entries(parMatiere).map(([m, list]) => `<div class="label">${esc(m)}</div>` + list.map((c) => chapterRow(c)).join("")).join("") +
+    (!chs.length ? `<div class="box dashed"><b>Aucun cours importé pour l'instant.</b><p class="small">Donne ton fichier de cours à Claude : il te rendra un fichier par chapitre (.json), transformé en cartes selon ta charte. Importe-les ici.</p></div>` : "") +
+    `<div class="btns"><button class="btn line" data-go="reglages">Importer un chapitre</button></div>`);
+}
+
+// ================= APERÇU D'UN CHAPITRE =================
+export function viewChapter(pid) {
+  const ch = CT.getChapter(pid);
+  if (!ch) return mount(top("Chapitre") + `<p>Ce chapitre n'existe pas (ou plus).</p>`);
+  const prog = P.chapProg(ch.id);
+  const pct = P.chapterPct(ch);
+  const started = P.chapterStarted(ch);
+  const ds = ch.module === "junia" ? PL.nextDSForChapter(ch.id) : null;
+  const obj = P.objectif(ch.id);
+  let objHtml = "";
+  if (ch.module === "cpge") {
+    const late = obj && P.daysUntil(obj.date) < 0 && pct < 100;
+    objHtml = `<div class="box ${late ? "warn" : ""}"><div class="row"><div class="grow"><b>Objectif</b><div class="small">${obj ? `Acquis d'ici le ${PL.fmtDay(obj.date)}${pct === 100 ? " · atteint ✓" : late ? " · en retard" : ""}` : "Aucun objectif fixé"}</div></div>
+      <select data-obj style="width:auto;margin:0"><option value="">—</option>${[1, 2, 3, 4, 6, 8].map((w) => `<option value="${w}" ${obj?.semaines === w ? "selected" : ""}>${w} sem.</option>`).join("")}</select></div></div>`;
+  }
+  const notionsHtml = ch.notions.map((n) => {
+    const st = P.notionStatus(ch.id, n.id); const s = P.STATUTS[st];
+    return `<div class="box click" data-go="play/${encodeURIComponent(ch.id)}/notion:${n.id}/0"><span style="font-weight:600">${esc(n.titre)}</span><span>${tag(s.l, s.c)}</span></div>`;
+  }).join("");
+  const el = mount(top(ch.titre) +
+    `<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${tag(moduleLabel(ch))}${tag(ch.matiere || "")}${statutTag(ch)}${ds ? tag(`DS le ${PL.fmtDay(ds.start)}`, "rouge") : ""}${ch.etape ? tag(`Étape ${ch.etape}`) : ""}</div>` +
+    `<div class="box"><div class="row"><div class="grow"><b>${pct} % des notions acquises</b><div class="small">${prog.final ? `Meilleur score au test final : ${prog.final.best} %` : "Test final pas encore passé"}</div></div></div><div style="margin-top:8px">${bar(pct, pct === 100)}</div></div>` +
+    objHtml +
+    (ch.prerequis?.length ? `<div class="small" style="margin-bottom:10px"><b>Prérequis :</b> ${ch.prerequis.map(esc).join(" ; ")}</div>` : "") +
+    `<div class="btns" style="margin-bottom:14px"><button class="btn" data-go="play/${encodeURIComponent(ch.id)}/complet/${started && prog.resume ? prog.resume : 0}">${started ? "Continuer" : "Commencer"}</button>
+      <button class="btn line" data-go="play/${encodeURIComponent(ch.id)}/relecture/0">Relecture + test</button>
+      <button class="btn line" data-go="play/${encodeURIComponent(ch.id)}/final/0">Test final</button></div>` +
+    `<div class="small">« Relecture + test » : pour une notion déjà vue ailleurs, tu relis les cartes puis tu passes directement le test.</div>` +
+    `<div class="label">Notions (cartes)</div><div class="notions">${notionsHtml}</div>` +
+    `<div class="btns noprint"><button class="btn line sm" data-go="print/${encodeURIComponent(ch.id)}">Exporter en PDF / imprimer</button></div>`);
+  const sel = el.querySelector("[data-obj]");
+  if (sel) sel.onchange = () => { P.setObjectif(ch.id, +sel.value || null); viewChapter(pid); toast(sel.value ? "Objectif enregistré" : "Objectif retiré"); };
+}
+
+// ================= LECTEUR DE CARTES =================
+let rappelCache = { pid: null, items: [] };
+
+function buildSteps(ch, mode) {
+  const steps = [];
+  if (mode === "final") { steps.push({ k: "final" }, { k: "fin" }); return steps; }
+  if (mode.startsWith("notion:")) {
+    const n = ch.notions.find((x) => x.id === mode.slice(7));
+    if (!n) return [{ k: "fin" }];
+    n.cartes.forEach((c, i) => steps.push({ k: "carte", n, i }));
+    if (n.minitest?.length) steps.push({ k: "mini", n });
+    steps.push({ k: "finNotion", n });
+    return steps;
+  }
+  if (mode === "complet" && rappelCache.items.length) steps.push({ k: "rappel" });
+  steps.push({ k: "intro" });
+  for (const n of ch.notions) {
+    n.cartes.forEach((c, i) => steps.push({ k: "carte", n, i }));
+    if (mode === "complet" && n.minitest?.length) steps.push({ k: "mini", n });
+  }
+  if (mode === "complet") (ch.exercices || []).forEach((e, i) => steps.push({ k: "exo", e, i }));
+  if (ch.testFinal?.length) steps.push({ k: "final" });
+  steps.push({ k: "fin" });
+  return steps;
+}
+
+function prepareRappel(ch) {
+  if (rappelCache.pid === ch.id) return;
+  const due = P.dueReviews().filter((r) => r.chId !== ch.id);
+  const items = [];
+  for (const r of shuffle(due).slice(0, 3)) {
+    const c = CT.getChapter(r.chId); const n = c?.notions.find((x) => x.id === r.nId);
+    if (n?.minitest?.length) items.push({ r, q: n.minitest[Math.floor(Math.random() * n.minitest.length)], titre: `${c.titre} · ${n.titre}` });
+  }
+  rappelCache = { pid: ch.id, items };
+}
+
+export function viewPlay(pid, mode = "complet", stepStr = "0") {
+  const ch = CT.getChapter(pid);
+  if (!ch) return go("home");
+  if (mode === "complet" && stepStr === "0") rappelCache.pid = null;
+  prepareRappel(ch);
+  const steps = buildSteps(ch, mode);
+  const k = Math.max(0, Math.min(steps.length - 1, parseInt(stepStr, 10) || 0));
+  const st = steps[k];
+  if (mode === "complet") P.setResume(ch.id, k);
+  const url = (i) => `play/${encodeURIComponent(ch.id)}/${mode}/${i}`;
+  const next = () => go(url(k + 1));
+  const dots = `<div class="dots">${steps.map((_, i) => `<i class="${i <= k ? "on" : ""}"></i>`).join("")}</div>`;
+  const ctx = { module: moduleLabel(ch), matiere: ch.matiere, chapitre: ch.titre };
+  let kind = "", body = "", ctxCarte = "";
+
+  switch (st.k) {
+    case "rappel": kind = `<span class="c-b">Échauffement · notions précédentes</span>`; body = `<div data-quiz></div>`; break;
+    case "intro": kind = `<span class="c-g">Introduction</span>`; body = blocks(ch.intro) + (ch.legende ? blocks([{ t: "legende", items: ch.legende }]) : ""); ctxCarte = plain(ch.intro); break;
+    case "carte": {
+      const nb = st.n.cartes.length;
+      kind = `Cours · ${esc(st.n.titre)}${nb > 1 ? ` (${st.i + 1}/${nb})` : ""}`;
+      body = blocks(st.n.cartes[st.i]) + blocks([{ t: "legende", items: ch.legende || LEGENDE_TEXTE }]);
+      ctx.notion = st.n.titre; ctxCarte = plain(st.n.cartes[st.i]); break;
+    }
+    case "mini": kind = `<span class="c-b">Mini-test · ${esc(st.n.titre)}</span>`; body = `<div class="small">QCM de révision : correction après chaque question.</div><div data-quiz></div>`; ctx.notion = st.n.titre; break;
+    case "exo": kind = `<span class="c-o">${esc(st.e.titre)}</span>`; body = blocks(st.e.enonce) + blocks([{ t: "corrige", x: st.e.corrige }]); ctxCarte = plain(st.e.enonce); break;
+    case "final": kind = `<span class="c-r">Test final</span>`; body = `<div class="small">Questions de compréhension, plus difficiles. La correction arrive à la fin. 70 % pour valider le chapitre.</div><div data-quiz></div>`; break;
+    case "finNotion": {
+      const s = P.STATUTS[P.notionStatus(ch.id, st.n.id)];
+      kind = "Notion terminée"; body = `<p><b>${esc(st.n.titre)}</b> ${tag(s.l, s.c)}</p><p>Elle revient dans tes révisions à J+1, J+3, J+7 puis J+21.</p><div class="btns"><button class="btn" data-go="chap/${encodeURIComponent(ch.id)}">Retour au chapitre</button></div>`; break;
+    }
+    case "fin": {
+      const pct = P.chapterPct(ch); const prog = P.chapProg(ch.id);
+      kind = "Bilan du chapitre";
+      body = `<div class="score">${pct} %</div><p style="text-align:center">des notions acquises${prog.final ? ` · test final : ${prog.final.last} % (meilleur ${prog.final.best} %)` : ""}</p>` +
+        (ch.verifications?.length ? `<h3>Points vérifiés</h3><ul class="list">${ch.verifications.map((v) => `<li>${md(v)}</li>`).join("")}</ul>` : "") +
+        (ch.imprecisions?.length ? `<h3>Imprécisions signalées dans le cours d'origine</h3><ul class="list">${ch.imprecisions.map((v) => `<li>${md(v)}</li>`).join("")}</ul>` : "") +
+        `<div class="btns"><button class="btn" data-go="chap/${encodeURIComponent(ch.id)}">Retour au chapitre</button><button class="btn line" data-go="rev">Mes révisions</button></div>`;
+      break;
+    }
+  }
+
+  const isQuiz = ["rappel", "mini", "final"].includes(st.k);
+  const el = mount(top(ch.titre) + dots +
+    `<div class="card"><div class="kind">${kind}</div>${body}</div>` +
+    `<div class="btns noprint">${k > 0 ? `<button class="btn line" data-prev>← Précédent</button>` : ""}${!isQuiz && !["fin", "finNotion"].includes(st.k) ? `<button class="btn" data-next>Suivant →</button>` : ""}${isQuiz ? `<button class="btn line sm" data-skip>Passer</button>` : ""}</div>` +
+    `<div class="btns noprint"><a class="btn line sm" target="_blank" rel="noopener" href="${askClaudeUrl({ ...ctx, carte: ctxCarte })}">Demander à Claude</a><button class="btn line sm" data-report>Signaler une erreur</button></div>`);
+  el.querySelector("[data-prev]")?.addEventListener("click", () => go(url(k - 1)));
+  el.querySelector("[data-next]")?.addEventListener("click", next);
+  el.querySelector("[data-skip]")?.addEventListener("click", next);
+  el.querySelector("[data-report]").onclick = () => reportModal(ch, kind.replace(/<[^>]+>/g, ""));
+
+  const qel = el.querySelector("[data-quiz]");
+  if (st.k === "rappel") {
+    runQuiz(qel, rappelCache.items.map((x) => x.q), { immediate: true, titre: "Rappel",
+      onScore: ({ results }) => results.forEach((r, i) => P.reviewAnswer(rappelCache.items[i].r.key, r.correct)),
+      onDone: next, onRetry: next });
+  } else if (st.k === "mini") {
+    const run = () => runQuiz(qel, st.n.minitest, { immediate: true, titre: st.n.titre,
+      onScore: ({ pct }) => P.notionDone(ch.id, st.n.id, pct), onDone: next, onRetry: run });
+    run();
+  } else if (st.k === "final") {
+    const run = () => runQuiz(qel, ch.testFinal, { immediate: false, titre: "Test final",
+      onScore: ({ pct }) => P.finalDone(ch, pct), onDone: next, onRetry: run });
+    run();
+  }
+}
+
+function reportModal(ch, carte) {
+  const m = modal(`<h3>Signaler une erreur</h3><p class="small">${esc(ch.titre)} · ${esc(carte)}</p><textarea data-msg placeholder="Qu'est-ce qui est faux ou pas clair ?"></textarea><div class="btns"><button class="btn" data-send>Envoyer</button><button class="btn line" data-close>Annuler</button></div>`);
+  m.querySelector("[data-send]").onclick = async () => {
+    const msg = m.querySelector("[data-msg]").value.trim(); if (!msg) return;
+    try { await S.report({ chapter_id: ch.id, card: carte, message: msg }); m.close(); toast("Merci, c'est noté. Retrouve tes signalements dans Réglages."); }
+    catch (e) { toast("Envoi impossible : " + e.message); }
+  };
+}
+
+// ================= EXPORT PDF / IMPRESSION =================
+export function viewPrint(pid) {
+  const ch = CT.getChapter(pid); if (!ch) return go("home");
+  const exos = (ch.exercices || []).map((e) => `<h3 class="c-o">${esc(e.titre)}</h3>${blocks(e.enonce)}`).join("");
+  const corr = (ch.exercices || []).map((e) => `<h3>${esc(e.titre)}</h3>${blocks(e.corrige)}`).join("");
+  const el = mount(top(ch.titre) + `<div class="btns noprint"><button class="btn" data-print>Imprimer / Enregistrer en PDF</button></div>` +
+    `<h2 class="c-g">Introduction</h2>${blocks(ch.intro)}` +
+    ch.notions.map((n, i) => `<h2>${i + 1}. ${esc(n.titre)}</h2>` + n.cartes.map(blocks).join("<hr>")).join("") +
+    (exos ? `<h2>Exercices</h2>${exos}` : "") + (corr ? `<h2>Corrigés (à lire après avoir cherché)</h2>${corr}` : "") +
+    blocks([{ t: "legende", items: ch.legende || LEGENDE_TEXTE }]));
+  el.querySelector("[data-print]").onclick = () => window.print();
+}
+
+// ================= CPGE =================
+function filStats(fil) {
+  const list = CT.cpgeYear1(fil).filter((e) => e.ch);
+  const acq = list.reduce((s, e) => s + P.chapterPct(e.ch), 0);
+  return { pct: list.length ? Math.round(acq / list.length) : 0, rediges: list.length, total: CT.cpgeYear1(fil).length };
+}
+
+export function viewCpge() {
+  mount(top("CPGE", { backBtn: false }) +
+    `<p class="small">Deux parcours séparés : chacun a sa propre progression.</p>` +
+    ["MPSI", "PTSI"].map((f) => { const s = filStats(f); return `<div class="box click" data-go="cpge/${f}"><div class="row"><div class="grow"><div class="big">${f}</div><div class="small">${s.pct} % des chapitres rédigés acquis · ${s.rediges}/${s.total} chapitres rédigés</div></div><span>›</span></div><div style="margin-top:8px">${bar(s.pct)}</div></div>`; }).join(""));
+}
+
+const getAnnee = (fil) => S.get("settings", `annee-${fil}`, 1);
+const getSuite = (fil) => S.get("settings", `suite-${fil}`, fil === "PTSI" ? "PT" : null);
+
+export function viewCpgeFil(fil) {
+  const annee = getAnnee(fil);
+  const seg = `<div class="seg"><button data-an="1" class="${annee === 1 ? "on" : ""}">1re année</button><button data-an="2" class="${annee === 2 ? "on" : ""}">2e année</button></div>`;
+  let html = top(fil) + seg;
+  if (annee === 1) {
+    const list = CT.cpgeYear1(fil);
+    const current = ETAPES.findIndex((_, i) => list.some((e) => e.e === i + 1 && e.ch && P.chapterPct(e.ch) < 100));
+    const prochain = list.find((e) => e.ch && P.chapterPct(e.ch) < 100);
+    if (prochain) html += `<div class="box click acc" data-go="chap/${encodeURIComponent(prochain.pid)}"><div class="small">Prochaine étape du parcours</div><div class="big">${esc(prochain.t)}</div><div class="small">${esc(prochain.m)} · étape ${prochain.e}</div></div>`;
+    html += `<div class="btns" style="margin-bottom:6px"><button class="btn line" data-go="lib/${fil}">Bibliothèque libre (tous les cours)</button><button class="btn line" data-go="passage/${fil}">Test de passage en 2e année</button></div>`;
+    html += `<p class="small">Parcours guidé : l'ordre suit les prérequis. Rien n'est verrouillé : tout reste ouvert dans la bibliothèque.</p>`;
+    ETAPES.forEach((nom, i) => {
+      const items = list.filter((e) => e.e === i + 1);
+      const redig = items.filter((e) => e.ch);
+      const done = redig.length && redig.every((e) => P.chapterPct(e.ch) === 100);
+      html += `<div class="label">Étape ${i + 1} · ${esc(nom)} ${i === current ? tag("en cours", "bleu") : done ? tag("terminée", "vert") : ""}</div>`;
+      html += items.map((e) => e.ch ? chapterRow(e.ch) : `<div class="box dashed"><div class="row"><div class="grow">${esc(e.t)}<div class="small">${esc(e.m)}</div></div>${tag("à rédiger")}</div></div>`).join("");
+    });
+  } else {
+    const suite = getSuite(fil);
+    if (!suite) {
+      html += `<div class="box"><b>Après la MPSI, quelle 2e année ?</b><p class="small">Tu pourras changer plus tard.</p><div class="btns">${SUITE[fil].map((s) => `<button class="btn" data-suite="${s}">${s}</button>`).join("")}</div></div>`;
+    } else {
+      if (!S.get("settings", `passage-propose-${fil}`)) {
+        html += `<div class="box acc"><b>Test de passage conseillé</b><p class="small">Il fait le point sur les notions de 1re année qui servent en 2e année. Il n'est pas obligatoire.</p><div class="btns"><button class="btn" data-go="passage/${fil}">Faire le test</button><button class="btn line" data-later>Plus tard</button></div></div>`;
+      }
+      html += `<div class="row" style="margin-bottom:8px"><div class="grow">${tag(`2e année ${suite}`, "bleu")}</div>${SUITE[fil].length > 1 ? `<button class="btn line sm" data-change>Changer</button>` : ""}</div>`;
+      const list = CT.cpgeYear2(fil, suite);
+      const mats = [...new Set(list.map((e) => e.m))];
+      mats.forEach((m) => {
+        html += `<div class="label">${esc(m)}</div>`;
+        html += list.filter((e) => e.m === m).map((e) => {
+          const pre = (e.pre || []).map((id) => {
+            const c = CT.getChapter(`${fil}~${id}`);
+            const st = c ? (P.chapterPct(c) === 100 ? ["acquis", "vert"] : P.chapterStarted(c) ? ["à revoir", "rouge"] : ["non vérifié", ""]) : ["non vérifié", ""];
+            return `<span class="small">${esc(CT.catalogTitle(id))} ${tag(st[0], st[1])}</span>`;
+          }).join(" · ");
+          return e.ch ? chapterRow(e.ch) : `<div class="box dashed"><div class="row"><div class="grow">${esc(e.t)}</div>${tag("à rédiger")}</div>${pre ? `<div style="margin-top:6px">Prérequis : ${pre}</div>` : ""}</div>`;
+        }).join("");
+      });
+    }
+  }
+  const el = mount(html);
+  el.querySelectorAll("[data-an]").forEach((b) => (b.onclick = () => { S.set("settings", `annee-${fil}`, +b.dataset.an); viewCpgeFil(fil); }));
+  el.querySelectorAll("[data-suite]").forEach((b) => (b.onclick = () => { S.set("settings", `suite-${fil}`, b.dataset.suite); viewCpgeFil(fil); }));
+  el.querySelector("[data-change]")?.addEventListener("click", () => { S.del("settings", `suite-${fil}`); viewCpgeFil(fil); });
+  el.querySelector("[data-later]")?.addEventListener("click", () => { S.set("settings", `passage-propose-${fil}`, true); viewCpgeFil(fil); });
+}
+
+export function viewLib(fil, q = "") {
+  const all = [...CT.cpgeYear1(fil).map((e) => ({ ...e, an: 1 })), ...SUITE[fil].flatMap((s) => CT.cpgeYear2(fil, s).map((e) => ({ ...e, an: 2, suite: s })))];
+  const render = (query) => {
+    const n = query.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const f = all.filter((e) => !n || (e.t + " " + e.m + (e.ch ? " " + e.ch.notions.map((x) => x.titre).join(" ") : "")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(n));
+    const mats = [...new Set(f.map((e) => e.m))];
+    return mats.map((m) => `<div class="label">${esc(m)}</div>` + f.filter((e) => e.m === m).map((e) => e.ch ? chapterRow(e.ch, tag(e.an === 1 ? "1re année" : e.suite)) : `<div class="box dashed"><div class="row"><div class="grow">${esc(e.t)}</div>${tag(e.an === 1 ? "1re année" : e.suite)} ${tag("à rédiger")}</div></div>`).join("")).join("") || `<p>Aucun résultat.</p>`;
+  };
+  const el = mount(top(`Bibliothèque ${fil}`) + `<input type="search" data-q placeholder="Rechercher une notion, un chapitre…" value="${esc(q)}"><div data-res>${render(q)}</div>`);
+  const inp = el.querySelector("[data-q]");
+  inp.oninput = () => { el.querySelector("[data-res]").innerHTML = render(inp.value); el.querySelectorAll("[data-res] [data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go))); };
+}
+
+export function viewPassage(fil) {
+  S.set("settings", `passage-propose-${fil}`, true);
+  const parMat = Object.entries(TEST_PASSAGE).map(([m, ids]) => {
+    const chs = ids.map((id) => CT.getChapter(`${fil}~${id}`)).filter(Boolean);
+    const ok = chs.filter((c) => P.chapterPct(c) === 100).length;
+    return { m, total: ids.length, rediges: chs.length, ok };
+  });
+  const total = parMat.reduce((s, x) => s + x.total, 0), ok = parMat.reduce((s, x) => s + x.ok, 0), red = parMat.reduce((s, x) => s + x.rediges, 0);
+  const pct = Math.round((100 * ok) / total);
+  mount(top("Test de passage") +
+    `<p>Facultatif. Il porte sur les notions de 1re année qui servent en 2e année : environ 40 questions en 1 h, découpées par matière. Réussite : <b>70 % au total</b> et <b>50 % dans chaque matière</b>.</p>` +
+    `<div class="box"><b>Notions de 1re année acquises : ${pct} %</b><div class="small">Conseillé : au moins 80 % avant de tenter le test.</div><div style="margin-top:8px">${bar(pct, pct >= 80)}</div></div>` +
+    parMat.map((x) => `<div class="box"><div class="row"><div class="grow"><b>${esc(x.m)}</b><div class="small">${x.ok}/${x.total} acquis · ${x.rediges}/${x.total} rédigés</div></div></div></div>`).join("") +
+    `<div class="box dashed"><b>Questions en cours de rédaction.</b><p class="small">Le test sera disponible quand les chapitres concernés seront rédigés (${red}/${total} pour l'instant). Les notions ratées passeront en « à revoir », en tête de tes révisions.</p></div>`);
+}
+
+// ================= TOEIC =================
+export function viewToeic() {
+  const niv = S.get("toeic", "niveau");
+  mount(top("Anglais · TOEIC") +
+    `<div class="box acc"><div class="big">Objectif : ${TOEIC_INFO.objectif} points</div><ul class="list small">${TOEIC_INFO.lignes.map((l) => `<li>${md(l)}</li>`).join("")}</ul></div>` +
+    `<div class="box ${niv ? "ok" : ""}"><div class="row"><div class="grow"><b>Test de niveau</b><div class="small">${niv ? `Dernier résultat : ${niv.score}/15 → niveau estimé ${niv.cecrl} (${niv.toeic}). Estimation indicative.` : "15 questions (grammaire, vocabulaire, écoute) pour situer ton point de départ."}</div></div><button class="btn sm" data-go="toeic-niveau">${niv ? "Repasser" : "Commencer"}</button></div></div>` +
+    `<div class="label">Chapitres</div>` + CT.toeicList().map((c) => chapterRow(CT.getChapter(c.id), tag(c.niveauCECRL))).join("") +
+    `<p class="small">Pour l'écoute, touche « Écouter » : c'est la voix de synthèse de ton appareil. Mets le son.</p>`);
+}
+
+export function viewToeicNiveau() {
+  const el = mount(top("Test de niveau TOEIC") + `<div class="card"><div data-quiz></div></div>`);
+  runQuiz(el.querySelector("[data-quiz]"), niveauTest, { immediate: false, titre: "Test de niveau",
+    onScore: ({ score }) => S.set("toeic", "niveau", { score, ...niveauEstime(score), date: P.today() }),
+    onDone: () => go("toeic"), onRetry: () => viewToeicNiveau() });
+}
+
+// ================= RÉVISIONS =================
+export function viewRev() {
+  const due = P.dueReviews().map((r) => ({ ...r, ch: CT.getChapter(r.chId) })).filter((r) => r.ch && r.ch.notions.some((n) => n.id === r.nId));
+  const total = Object.keys(S.list("review")).length;
+  if (!due.length) {
+    return mount(top("Révisions", { backBtn: false }) + `<div class="box ok"><b>Rien à réviser aujourd'hui.</b><p class="small">${total ? `${total} notions sont dans ta boucle de révision.` : "Les notions entrent ici dès que tu termines leur mini-test."} Elles reviennent à J+1, J+3, J+7 puis J+21, et repartent à J+1 si tu te trompes.</p></div>`);
+  }
+  const item = due[0];
+  const n = item.ch.notions.find((x) => x.id === item.nId);
+  const pool = [...(n.minitest || [])];
+  const el = mount(top("Révisions", { backBtn: false }) +
+    `<div class="small">${due.length} notion${due.length > 1 ? "s" : ""} à revoir aujourd'hui · boîte ${item.box + 1}/4</div>` +
+    `<div class="card"><div class="kind c-b">${esc(item.ch.titre)} · ${esc(n.titre)}</div><div data-q></div><div data-after></div>
+      <details><summary>Revoir la carte de cours</summary>${n.cartes.map(blocks).join("<hr>")}</details></div>`);
+  const after = el.querySelector("[data-after]");
+  const buttons = (correct) => {
+    after.innerHTML = `<div class="btns"><button class="btn line" data-no>À revoir</button><button class="btn" data-yes ${correct === false ? "disabled" : ""}>Je savais</button></div>`;
+    after.querySelector("[data-no]").onclick = () => { P.reviewAnswer(item.key, false); viewRev(); };
+    after.querySelector("[data-yes]").onclick = () => { P.reviewAnswer(item.key, true); viewRev(); };
+  };
+  if (pool.length) {
+    const qel = el.querySelector("[data-q]");
+    renderQuestion(qel, pool[Math.floor(Math.random() * pool.length)], (r) => { qel.querySelector("[data-fb]").innerHTML = feedbackHtml(r); buttons(r.correct); });
+  } else buttons(null);
+}
+
+// ================= PROGRESSION =================
+export function viewProg() {
+  const row = (titre, list) => {
+    const chs = list.filter(Boolean);
+    const pct = chs.length ? Math.round(chs.reduce((s, c) => s + P.chapterPct(c), 0) / chs.length) : 0;
+    const notions = chs.reduce((s, c) => s + c.notions.filter((n) => P.notionStatus(c.id, n.id) === "acquise").length, 0);
+    return `<div class="box"><div class="row"><div class="grow"><b>${esc(titre)}</b><div class="small">${notions} notion${notions > 1 ? "s" : ""} acquise${notions > 1 ? "s" : ""} · ${chs.length} chapitre${chs.length > 1 ? "s" : ""} disponible${chs.length > 1 ? "s" : ""}</div></div><b>${pct} %</b></div><div style="margin-top:8px">${bar(pct, pct === 100)}</div></div>`;
+  };
+  const junia = CT.juniaChapters().map((c) => CT.getChapter(c.id));
+  const y1 = (f) => CT.cpgeYear1(f).map((e) => e.ch);
+  const y2 = (f) => SUITE[f].flatMap((s) => CT.cpgeYear2(f, s).map((e) => e.ch));
+  const due = P.dueReviews().length;
+  const totalRev = Object.keys(S.list("review")).length;
+  mount(top("Progression", { backBtn: false }) +
+    `<div class="label">Junia</div>` + row("Cours Junia", junia) + row("Anglais · TOEIC", CT.toeicList().map((c) => CT.getChapter(c.id))) +
+    `<div class="label">CPGE · MPSI</div>` + row("1re année", y1("MPSI")) + row("2e année", y2("MPSI")) +
+    `<div class="label">CPGE · PTSI</div>` + row("1re année", y1("PTSI")) + row("2e année (PT)", y2("PTSI")) +
+    `<div class="label">Révisions</div><div class="box click" data-go="rev"><b>${due}</b> à faire aujourd'hui · ${totalRev} notions suivies</div>` +
+    `<p class="small">Les acquis Junia et les acquis CPGE sont comptés à part, et MPSI et PTSI aussi.</p>`);
+}
