@@ -203,10 +203,10 @@ const NAV = [["home", "⌂", "Accueil"], ["junia", "J", "Junia"], ["cpge", "∑"
 const ROUTES = {
   home: viewHome, dash: viewDash, reglages: viewReglages, login: () => go("home"),
   junia: V.viewJunia, chap: V.viewChapter, play: V.viewPlay, print: V.viewPrint,
-  cpge: (fil) => (fil ? V.viewCpgeFil(fil) : V.viewCpge()), lib: V.viewLib, passage: V.viewPassage,
+  cpge: (fil) => (fil ? V.viewCpgeFil(fil) : V.viewCpge()), lib: V.viewLib, passage: V.viewPassage, todo: V.viewTodo,
   toeic: V.viewToeic, "toeic-niveau": V.viewToeicNiveau, rev: V.viewRev, prog: V.viewProg,
 };
-const SECTION = { home: "home", dash: "home", reglages: "home", junia: "junia", toeic: "junia", "toeic-niveau": "junia", cpge: "cpge", lib: "cpge", passage: "cpge", rev: "rev", prog: "prog" };
+const SECTION = { home: "home", dash: "home", reglages: "home", junia: "junia", toeic: "junia", "toeic-niveau": "junia", cpge: "cpge", lib: "cpge", passage: "cpge", todo: "cpge", rev: "rev", prog: "prog" };
 
 function render() {
   if (!S.getUser()) return viewLogin();

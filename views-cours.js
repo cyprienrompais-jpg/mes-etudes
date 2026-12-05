@@ -3,7 +3,7 @@ import * as S from "./store.js";
 import * as P from "./progress.js";
 import * as PL from "./planning.js";
 import * as CT from "./content.js";
-import { ETAPES, SUITE, TEST_PASSAGE, annee1 } from "./cpge-catalog.js";
+import { ETAPES, SUITE, TEST_PASSAGE, annee1, annee2 } from "./cpge-catalog.js";
 import { TOEIC_INFO, niveauTest, niveauEstime } from "./toeic.js";
 import { esc, md, blocks, askClaudeUrl, plain, LEGENDE_TEXTE } from "./render.js";
 import { runQuiz, renderQuestion, feedbackHtml, shuffle } from "./quiz.js";
@@ -227,7 +227,7 @@ export function viewCpgeFil(fil) {
       const redig = items.filter((e) => e.ch);
       const done = redig.length && redig.every((e) => P.chapterPct(e.ch) === 100);
       html += `<div class="label">Étape ${i + 1} · ${esc(nom)} ${i === current ? tag("en cours", "bleu") : done ? tag("terminée", "vert") : ""}</div>`;
-      html += items.map((e) => e.ch ? chapterRow(e.ch) : `<div class="box dashed"><div class="row"><div class="grow">${esc(e.t)}<div class="small">${esc(e.m)}</div></div>${tag("à rédiger")}</div></div>`).join("");
+      html += items.map((e) => e.ch ? chapterRow(e.ch) : `<div class="box dashed click" data-go="todo/${encodeURIComponent(e.pid)}"><div class="row"><div class="grow">${esc(e.t)}<div class="small">${esc(e.m)}</div></div>${tag("à rédiger")}</div></div>`).join("");
     });
   } else {
     const suite = getSuite(fil);
@@ -248,7 +248,7 @@ export function viewCpgeFil(fil) {
             const st = c ? (P.chapterPct(c) === 100 ? ["acquis", "vert"] : P.chapterStarted(c) ? ["à revoir", "rouge"] : ["non vérifié", ""]) : ["non vérifié", ""];
             return `<span class="small">${esc(CT.catalogTitle(id))} ${tag(st[0], st[1])}</span>`;
           }).join(" · ");
-          return e.ch ? chapterRow(e.ch) : `<div class="box dashed"><div class="row"><div class="grow">${esc(e.t)}</div>${tag("à rédiger")}</div>${pre ? `<div style="margin-top:6px">Prérequis : ${pre}</div>` : ""}</div>`;
+          return e.ch ? chapterRow(e.ch) : `<div class="box dashed click" data-go="todo/${encodeURIComponent(e.pid)}"><div class="row"><div class="grow">${esc(e.t)}</div>${tag("à rédiger")}</div>${pre ? `<div style="margin-top:6px">Prérequis : ${pre}</div>` : ""}</div>`;
         }).join("");
       });
     }
@@ -266,7 +266,7 @@ export function viewLib(fil, q = "") {
     const n = query.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     const f = all.filter((e) => !n || (e.t + " " + e.m + (e.ch ? " " + e.ch.notions.map((x) => x.titre).join(" ") : "")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(n));
     const mats = [...new Set(f.map((e) => e.m))];
-    return mats.map((m) => `<div class="label">${esc(m)}</div>` + f.filter((e) => e.m === m).map((e) => e.ch ? chapterRow(e.ch, tag(e.an === 1 ? "1re année" : e.suite)) : `<div class="box dashed"><div class="row"><div class="grow">${esc(e.t)}</div>${tag(e.an === 1 ? "1re année" : e.suite)} ${tag("à rédiger")}</div></div>`).join("")).join("") || `<p>Aucun résultat.</p>`;
+    return mats.map((m) => `<div class="label">${esc(m)}</div>` + f.filter((e) => e.m === m).map((e) => e.ch ? chapterRow(e.ch, tag(e.an === 1 ? "1re année" : e.suite)) : `<div class="box dashed click" data-go="todo/${encodeURIComponent(e.pid)}"><div class="row"><div class="grow">${esc(e.t)}</div>${tag(e.an === 1 ? "1re année" : e.suite)} ${tag("à rédiger")}</div></div>`).join("")).join("") || `<p>Aucun résultat.</p>`;
   };
   const el = mount(top(`Bibliothèque ${fil}`) + `<input type="search" data-q placeholder="Rechercher une notion, un chapitre…" value="${esc(q)}"><div data-res>${render(q)}</div>`);
   const inp = el.querySelector("[data-q]");
@@ -351,4 +351,19 @@ export function viewProg() {
     `<div class="label">CPGE · PTSI</div>` + row("1re année", y1("PTSI")) + row("2e année (PT)", y2("PTSI")) +
     `<div class="label">Révisions</div><div class="box click" data-go="rev"><b>${due}</b> à faire aujourd'hui · ${totalRev} notions suivies</div>` +
     `<p class="small">Les acquis Junia et les acquis CPGE sont comptés à part, et MPSI et PTSI aussi.</p>`);
+}
+
+// ================= CHAPITRE CPGE PAS ENCORE RÉDIGÉ =================
+export function viewTodo(pid) {
+  const [fil, id] = String(pid).split("~");
+  let e = annee1.find((x) => x.id === id), an = "1re année";
+  if (!e) { for (const [k, list] of Object.entries(annee2)) { const f = list.find((x) => x.id === id); if (f) { e = f; an = `2e année (${k})`; } } }
+  if (!e) return go("cpge");
+  const pre = (e.pre || []).map((p) => `<li><a href="#/chap/${encodeURIComponent(`${fil}~${p}`)}">${esc(CT.catalogTitle(p))}</a></li>`).join("");
+  const url = askClaudeUrl({ module: `CPGE ${fil} (${an})`, matiere: e.m, chapitre: e.t, carte: "Ce chapitre n'est pas encore rédigé dans mon application : fais-moi un cours clair et basique, avec une introduction, les définitions, des exemples, puis un petit exercice corrigé." });
+  mount(top(e.t) +
+    `<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${tag(`CPGE ${fil}`)}${tag(e.m)}${tag(an)}${e.e ? tag(`Étape ${e.e}`) : ""}${tag("à rédiger", "orange")}</div>` +
+    `<div class="box dashed"><b>Ce chapitre n'est pas encore rédigé.</b><p class="small">Les chapitres CPGE sont écrits un par un, dans l'ordre du parcours guidé, avec cartes, mini-tests, exercices et test final. Seul « Sommes et produits » est prêt pour l'instant.</p></div>` +
+    (pre ? `<div class="box"><b>Prérequis</b><ul class="list small">${pre}</ul></div>` : "") +
+    `<div class="btns"><a class="btn" target="_blank" rel="noopener" href="${url}">Apprendre avec Claude en attendant</a><button class="btn line" data-back>Retour</button></div>`);
 }
