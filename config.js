@@ -4,7 +4,7 @@
 // Une fois le projet Supabase créé, coller ici l'URL du projet et la clé « anon public »
 // (Supabase → Project Settings → API). Cette clé est faite pour être publique :
 // la sécurité vient des règles de la base (voir supabase/schema.sql).
-export const SUPABASE_URL = "";
-export const SUPABASE_ANON_KEY = "";
+export const SUPABASE_URL = "https://sllqezpmbbeicjcvpewn.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_qf88zY4pEsyYl2NIJOhgVw_0lMIoIwY";
 
 export const APP_NAME = "Mes Études";

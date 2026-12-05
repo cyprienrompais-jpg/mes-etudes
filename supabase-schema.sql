@@ -49,3 +49,9 @@ create policy "ajouter ses signalements" on public.error_reports
 drop policy if exists "lire ses signalements" on public.error_reports;
 create policy "lire ses signalements" on public.error_reports
   for select to authenticated using ((select auth.uid()) = user_id);
+
+-- Accès par l'API pour les utilisateurs connectés (les règles ci-dessus limitent chacun à ses lignes)
+grant select, insert, update, delete on public.user_data to authenticated;
+grant select, insert, update, delete on public.user_chapters to authenticated;
+grant select, insert on public.error_reports to authenticated;
+revoke all on public.user_data, public.user_chapters, public.error_reports from anon;
