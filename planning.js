@@ -2,7 +2,7 @@
 import * as S from "./store.js";
 
 // Repère les DS, examens, soutenances… (texte mis en minuscules et sans accents avant le test).
-const DS_RE = /(^|[^a-z])(ds|devoir surveille|examen|partiel|soutenance|evaluation|controle|interro)([^a-z]|$)/;
+const DS_RE = /(^|[^a-z])(ds|devoir surveille|exam|examen|partiel|soutenance|evaluation|controle|interro)([^a-z]|$)/;
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 function parseDate(val, params) {

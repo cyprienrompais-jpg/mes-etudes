@@ -7,6 +7,7 @@ import { APP_NAME } from "./config.js";
 import { esc } from "./render.js";
 import { top, mount, go, toast, modal, tag, readFile, $app } from "./ui.js";
 import * as V from "./views-cours.js";
+import { viewSemaine } from "./semaine.js";
 
 S.setErrorHandler((m) => toast(m, 4000));
 
@@ -83,12 +84,6 @@ function viewDash() {
   if (!todays.some((e) => e.end > now.toISOString())) { jour = new Date(now); jour.setDate(now.getDate() + 1); labelJour = "Demain"; todays = evs.filter((e) => sameDay(e.start, jour)); }
   const next = PL.nextCourse();
   const evRow = (e) => `<div class="box ${e.type === "ds" ? "warn" : next && e.uid === next.uid ? "acc" : ""}" style="padding:10px 12px"><div class="row"><b style="width:52px;flex:none">${PL.fmtTime(e.start)}</b><div class="grow"><div style="font-weight:600">${esc(e.titre)}</div><div class="small">${esc(e.lieu)}${e.end ? ` · jusqu'à ${PL.fmtTime(e.end)}` : ""}</div></div>${e.type === "ds" ? tag("DS", "rouge") : ""}</div></div>`;
-  let week = "";
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(now); d.setDate(now.getDate() + i);
-    const list = evs.filter((e) => sameDay(e.start, d));
-    if (list.length) week += `<div class="label">${PL.fmtDay(d)}</div>` + list.map((e) => `<div class="small" style="padding:2px 0">${PL.fmtTime(e.start)} · ${esc(e.titre)} ${e.type === "ds" ? tag("DS", "rouge") : ""}</div>`).join("");
-  }
   const dsList = PL.upcomingDS();
   const chName = (id) => CT.getChapter(id)?.titre || "chapitre supprimé";
   const dsHtml = dsList.map((d) => {
@@ -106,7 +101,7 @@ function viewDash() {
   const due = P.dueReviews().length;
   const el = mount(top("Tableau de bord") +
     `<div class="label">${labelJour} ${evs.length ? "" : ""}</div>` + (todays.length ? todays.map(evRow).join("") : `<p class="small">${evs.length ? "Pas de cours." : "Aucun planning importé."}</p>`) +
-    (week ? `<h2>Cette semaine</h2>${week}` : "") +
+    `<div class="box click acc" data-go="semaine" style="margin-top:12px"><div class="row"><div class="grow"><b>Emploi du temps de la semaine</b><div class="small">Vue planning, semaine par semaine</div></div><span>›</span></div></div>` +
     `<h2>DS et examens</h2>${dsHtml}<div class="btns"><button class="btn line sm" data-addds>+ Ajouter un DS</button></div>` +
     `<h2>Travaux à rendre</h2>${rHtml}<div class="btns"><button class="btn line sm" data-addr>+ Ajouter un travail à rendre</button></div>` +
     `<h2>Révisions du jour</h2><div class="box click" data-go="rev"><b>${due}</b> notion${due > 1 ? "s" : ""} à revoir</div>` +
@@ -201,12 +196,12 @@ async function importChapter() {
 // ================= NAVIGATION =================
 const NAV = [["home", "⌂", "Accueil"], ["junia", "J", "Junia"], ["cpge", "∑", "CPGE"], ["rev", "↻", "Révisions"], ["prog", "▮", "Progrès"]];
 const ROUTES = {
-  home: viewHome, dash: viewDash, reglages: viewReglages, login: () => go("home"),
+  home: viewHome, dash: viewDash, semaine: viewSemaine, reglages: viewReglages, login: () => go("home"),
   junia: V.viewJunia, chap: V.viewChapter, play: V.viewPlay, print: V.viewPrint,
   cpge: (fil) => (fil ? V.viewCpgeFil(fil) : V.viewCpge()), lib: V.viewLib, passage: V.viewPassage, todo: V.viewTodo,
   toeic: V.viewToeic, "toeic-niveau": V.viewToeicNiveau, rev: V.viewRev, prog: V.viewProg,
 };
-const SECTION = { home: "home", dash: "home", reglages: "home", junia: "junia", toeic: "junia", "toeic-niveau": "junia", cpge: "cpge", lib: "cpge", passage: "cpge", todo: "cpge", rev: "rev", prog: "prog" };
+const SECTION = { home: "home", dash: "home", semaine: "home", reglages: "home", junia: "junia", toeic: "junia", "toeic-niveau": "junia", cpge: "cpge", lib: "cpge", passage: "cpge", todo: "cpge", rev: "rev", prog: "prog" };
 
 function render() {
   if (!S.getUser()) return viewLogin();
