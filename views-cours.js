@@ -18,18 +18,30 @@ function chapterRow(ch, extra = "") {
 }
 
 // ================= JUNIA =================
-export function viewJunia() {
-  const chs = CT.juniaChapters().map((c) => CT.getChapter(c.id));
-  const withDs = chs.map((ch) => ({ ch, ds: PL.nextDSForChapter(ch.id) }));
-  withDs.sort((a, b) => (a.ds && b.ds ? a.ds.start.localeCompare(b.ds.start) : a.ds ? -1 : b.ds ? 1 : (a.ch.matiere || "").localeCompare(b.ch.matiere || "") || a.ch.titre.localeCompare(b.ch.titre)));
+// Écran 1 : la liste des matières. Écran 2 (junia/<matière>) : les chapitres de cette matière.
+export function viewJunia(matiere) {
+  const chs = CT.juniaChapters().map((c) => CT.getChapter(c.id)).filter(Boolean);
   const dsTag = (ds) => { if (!ds) return ""; const d = P.daysUntil(ds.start); return tag(`DS ${d <= 0 ? "aujourd'hui" : d === 1 ? "demain" : `dans ${d} j`}`, d <= 7 ? "rouge" : "orange"); };
-  const avecDs = withDs.filter((x) => x.ds), autres = withDs.filter((x) => !x.ds);
   const parMatiere = {};
-  autres.forEach((x) => (parMatiere[x.ch.matiere || "Autres"] ||= []).push(x.ch));
+  chs.forEach((ch) => (parMatiere[ch.matiere || "Autres"] ||= []).push({ ch, ds: PL.nextDSForChapter(ch.id) }));
+
+  if (matiere) {
+    const list = parMatiere[matiere] || [];
+    list.sort((a, b) => (a.ds && b.ds ? a.ds.start.localeCompare(b.ds.start) : a.ds ? -1 : b.ds ? 1 : a.ch.titre.localeCompare(b.ch.titre, "fr", { numeric: true })));
+    return mount(top(matiere) +
+      (list.length ? list.map((x) => chapterRow(x.ch, dsTag(x.ds))).join("") : `<p class="small">Aucun chapitre dans cette matière.</p>`));
+  }
+
+  const matieres = Object.entries(parMatiere).map(([m, list]) => {
+    const pct = Math.round(list.reduce((s, x) => s + P.chapterPct(x.ch), 0) / list.length);
+    const ds = list.map((x) => x.ds).filter(Boolean).sort((a, b) => a.start.localeCompare(b.start))[0] || null;
+    return { m, n: list.length, pct, ds };
+  });
+  matieres.sort((a, b) => (a.ds && b.ds ? a.ds.start.localeCompare(b.ds.start) : a.ds ? -1 : b.ds ? 1 : a.m.localeCompare(b.m, "fr")));
   mount(top("Junia", { backBtn: false }) +
     `<div class="box click acc" data-go="toeic"><div class="row"><div class="grow"><div class="big">Anglais · préparation TOEIC</div><div class="small">Objectif ${TOEIC_INFO.objectif} points (B2)</div></div><span>›</span></div></div>` +
-    (avecDs.length ? `<div class="label">À réviser en priorité (DS à venir)</div>` + avecDs.map((x) => chapterRow(x.ch, dsTag(x.ds))).join("") : "") +
-    Object.entries(parMatiere).map(([m, list]) => `<div class="label">${esc(m)}</div>` + list.map((c) => chapterRow(c)).join("")).join("") +
+    (matieres.length ? `<div class="label">Mes matières</div>` : "") +
+    matieres.map((x) => `<div class="box click" data-go="junia/${encodeURIComponent(x.m)}"><div class="row"><div class="grow"><div style="font-weight:700">${esc(x.m)}</div><div class="small">${x.n} chapitre${x.n > 1 ? "s" : ""} · ${x.pct} % acquis</div></div>${dsTag(x.ds)}<span>›</span></div><div style="margin-top:8px">${bar(x.pct, x.pct === 100)}</div></div>`).join("") +
     (!chs.length ? `<div class="box dashed"><b>Aucun cours importé pour l'instant.</b><p class="small">Donne ton fichier de cours à Claude : il te rendra un fichier par chapitre (.json), transformé en cartes selon ta charte. Importe-les ici.</p></div>` : "") +
     `<div class="btns"><button class="btn line" data-go="reglages">Importer un chapitre</button></div>`);
 }
