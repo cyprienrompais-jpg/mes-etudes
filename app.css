@@ -107,6 +107,9 @@ label { font-size: 14px; font-weight: 600; }
 .binom .fr { font-size: .75em; }
 .sum { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1; margin: 0 3px; font-size: .62em; }
 .sum .sig { font-size: 2em; line-height: 1; }
+.tabwrap { overflow-x: auto; margin: 10px 0; }
+.tab { border-collapse: collapse; min-width: 100%; }
+.tab td { border: 1px solid var(--blanc); padding: 9px 12px; white-space: nowrap; text-align: left; font-size: 17px; }
 .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
 .cell { border: 1px solid var(--blanc); border-radius: 10px; padding: 8px 10px; text-align: center; }
 .figure { margin: 10px 0; text-align: center; }
@@ -156,6 +159,8 @@ details summary { cursor: pointer; font-weight: 700; }
   html, body { background: #fff; color: #000; }
   .nav, .top .back, .noprint { display: none !important; }
   #app { max-width: none; padding: 0; }
+  .tab td { border-color: #000; white-space: normal; }
+  .tabwrap { overflow: visible; }
   .box, .card, .formula, .cell, details { border-color: #000; background: #fff; break-inside: avoid; }
   .top { position: static; border-color: #000; }
   details { display: block; } details > * { display: block; }

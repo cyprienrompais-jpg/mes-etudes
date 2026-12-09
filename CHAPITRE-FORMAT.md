@@ -26,7 +26,7 @@ Un fichier = un chapitre (ou une liste de chapitres). Seul le module `junia` s'i
 ```
 
 ## Blocs de cours (`t`)
-`intro` (vert) · `def` (rouge) · `expl` (bleu) · `texte` · `titre` · `formule` (encadré) · `cases` (tableau non croisé : `items` = cases qui se lisent seules) · `liste` · `figure` (`ref: "cercle"` ou `svg`) · `legende` · `corrige`.
+`intro` (vert) · `def` (rouge) · `expl` (bleu) · `texte` · `titre` · `formule` (une égalité, affichée sur une ligne de tableau) · `cases` (tableau non croisé, une ligne par élément : `items` = lignes qui se lisent seules, chaque égalité écrite en entier sur une ligne, ex. « (cos x)′ = −sin x ») · `liste` · `figure` (`ref: "cercle"` ou `svg`) · `legende` · `corrige`.
 
 ## Balisage dans le texte
 - Fraction empilée : `{{a/b}}` ou `{{a|b}}` (le `|` quand le numérateur contient un `/`).

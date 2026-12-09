@@ -112,8 +112,9 @@ function block(b) {
     case "def": return `<div class="blk def"><b>Définition.</b> ${md(b.x)}</div>`;
     case "expl": return `<div class="blk expl">${md(b.x)}</div>`;
     case "texte": return `<p class="blk">${md(b.x)}</p>`;
-    case "formule": return `<div class="formula">${md(b.x)}</div>`;
-    case "cases": return `<div class="cells">${(b.items || []).map((x) => `<div class="cell">${md(x)}</div>`).join("")}</div>`;
+    // Formules et cases : présentées en tableau, une égalité par ligne, sans retour à la ligne (demande du 9/12).
+    case "formule": return `<div class="tabwrap"><table class="tab"><tbody><tr><td>${md(b.x)}</td></tr></tbody></table></div>`;
+    case "cases": return `<div class="tabwrap"><table class="tab"><tbody>${(b.items || []).map((x) => `<tr><td>${md(x)}</td></tr>`).join("")}</tbody></table></div>`;
     case "liste": return `<ul class="list">${(b.items || []).map((x) => `<li>${md(x)}</li>`).join("")}</ul>`;
     case "figure": {
       const svg = b.ref && FIGURES[b.ref] ? FIGURES[b.ref]() : cleanSvg(b.svg);
