@@ -108,8 +108,10 @@ label { font-size: 14px; font-weight: 600; }
 .sum { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1; margin: 0 3px; font-size: .62em; }
 .sum .sig { font-size: 2em; line-height: 1; }
 .tabwrap { overflow-x: auto; margin: 10px 0; }
-.tab { border-collapse: collapse; min-width: 100%; }
-.tab td { border: 1px solid var(--blanc); padding: 9px 12px; white-space: nowrap; text-align: left; font-size: 17px; }
+/* Tableaux des cours, style « liste groupée » Apple : coins arrondis, séparateurs fins en retrait. Blanc sur noir uniquement. */
+.tab { border-collapse: separate; border-spacing: 0; min-width: 100%; border: 1px solid var(--blanc); border-radius: 14px; overflow: hidden; }
+.tab td { padding: 12px 16px; white-space: nowrap; text-align: left; font-size: 17px; line-height: 1.35; }
+.tab tr + tr td { background: linear-gradient(var(--blanc), var(--blanc)) 16px 0 / calc(100% - 16px) 1px no-repeat; }
 .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
 .cell { border: 1px solid var(--blanc); border-radius: 10px; padding: 8px 10px; text-align: center; }
 .figure { margin: 10px 0; text-align: center; }
@@ -159,7 +161,9 @@ details summary { cursor: pointer; font-weight: 700; }
   html, body { background: #fff; color: #000; }
   .nav, .top .back, .noprint { display: none !important; }
   #app { max-width: none; padding: 0; }
-  .tab td { border-color: #000; white-space: normal; }
+  .tab { border-color: #000; }
+  .tab td { white-space: normal; }
+  .tab tr + tr td { background-image: linear-gradient(#000, #000); }
   .tabwrap { overflow: visible; }
   .box, .card, .formula, .cell, details { border-color: #000; background: #fff; break-inside: avoid; }
   .top { position: static; border-color: #000; }
