@@ -8,7 +8,7 @@ export const back = () => (history.length > 1 ? history.back() : go("home"));
 
 export function top(titre, { backBtn = true, right = "" } = {}) {
   const essai = S.getMode() === "demo" ? `<span class="essai">mode essai</span>` : "";
-  return `<div class="top">${backBtn ? `<button class="back" data-back aria-label="Retour">←</button>` : ""}<h1>${esc(titre)}</h1>${essai}${right}</div>`;
+  return `<div class="top">${backBtn ? `<button class="back" data-back aria-label="Retour">‹</button>` : ""}<h1>${esc(titre)}</h1>${essai}${right}</div>`;
 }
 
 export function mount(html) {

@@ -159,12 +159,14 @@ async function viewReglages() {
   const mine = Object.values(S.myChapters());
   const el = mount(top("Réglages") +
     `<div class="box"><b>Compte</b><div class="small">${S.getMode() === "demo" ? "Mode essai : données enregistrées sur cet appareil uniquement." : `Connecté : ${esc(u.email)} · synchronisé sur tous tes appareils.`}</div><div class="btns"><button class="btn line sm" data-out>${S.getMode() === "demo" ? "Quitter le mode essai" : "Se déconnecter"}</button></div></div>` +
+    `<div class="box"><b>Apparence</b><div class="small">Propre à cet appareil.</div>${choixHtml(lireApparence())}</div>` +
     `<div class="box"><b>Installer l'application</b>${installEvt ? `<div class="btns"><button class="btn sm" data-install>Installer</button></div>` : ""}<ul class="list small"><li>iPhone / iPad : dans Safari, bouton Partager puis « Sur l'écran d'accueil ».</li><li>Android : dans Chrome, menu ⋮ puis « Installer l'application ».</li><li>Windows : dans Edge ou Chrome, icône « Installer » à droite de la barre d'adresse.</li></ul></div>` +
     `<div class="box"><b>Planning Mauria</b><div class="small">${PL.planningMeta() ? `Importé le ${PL.fmtDay(PL.planningMeta().date)}.` : "Pas encore importé."} Dans Mauria : « Exporter le planning » (.ics), puis importe le fichier ici.</div><div class="btns"><button class="btn line sm" data-ics>Importer un fichier .ics</button></div></div>` +
     `<div class="box"><b>Mes chapitres Junia (privés)</b><div class="small">Fichiers .json préparés par Claude selon ta charte. Ils ne sont visibles que par toi.</div>
-      ${mine.map((c) => `<div class="row" style="padding:6px 0;border-bottom:1px solid #fff"><div class="grow">${esc(c.matiere || "")} · ${esc(c.titre)}</div><button class="btn line sm" data-delch="${esc(c.id)}">Supprimer</button></div>`).join("")}
+      ${mine.map((c) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--sep)"><div class="grow">${esc(c.matiere || "")} · ${esc(c.titre)}</div><button class="btn line sm" data-delch="${esc(c.id)}">Supprimer</button></div>`).join("")}
       <div class="btns"><button class="btn line sm" data-import>Importer un chapitre (.json)</button></div></div>` +
     `<div class="box"><b>Mes signalements d'erreurs</b><div data-reports class="small">Chargement…</div></div>`);
+  brancherChoix(el, () => toast("Affichage modifié"));
   el.querySelector("[data-out]").onclick = async () => { await S.signOut(); go("login"); render(); };
   el.querySelector("[data-install]")?.addEventListener("click", async () => { installEvt.prompt(); installEvt = null; });
   el.querySelector("[data-ics]").onclick = importIcs;
@@ -175,7 +177,7 @@ async function viewReglages() {
   }));
   try {
     const reps = await S.listReports();
-    el.querySelector("[data-reports]").innerHTML = reps.length ? reps.map((r) => `<div style="padding:6px 0;border-bottom:1px solid #fff"><b>${esc(CT.getChapter(r.chapter_id)?.titre || r.chapter_id)}</b> · ${esc(r.card || "")}<br>${esc(r.message)}<br><span>${new Date(r.created_at).toLocaleDateString("fr-FR")}</span></div>`).join("") : "Aucun signalement.";
+    el.querySelector("[data-reports]").innerHTML = reps.length ? reps.map((r) => `<div style="padding:6px 0;border-bottom:1px solid var(--sep)"><b>${esc(CT.getChapter(r.chapter_id)?.titre || r.chapter_id)}</b> · ${esc(r.card || "")}<br>${esc(r.message)}<br><span>${new Date(r.created_at).toLocaleDateString("fr-FR")}</span></div>`).join("") : "Aucun signalement.";
   } catch (e) { el.querySelector("[data-reports]").textContent = "Impossible de charger : " + e.message; }
 }
 
@@ -193,8 +195,49 @@ async function importChapter() {
   catch (e) { toast("Enregistrement impossible : " + e.message, 5000); }
 }
 
+// ================= APPARENCE (choisie sur chaque appareil) =================
+const CLE_APPARENCE = "mes-etudes-apparence";
+const verrePossible = () => !!(window.CSS && (CSS.supports("backdrop-filter", "blur(2px)") || CSS.supports("-webkit-backdrop-filter", "blur(2px)")));
+function lireApparence() { try { return localStorage.getItem(CLE_APPARENCE); } catch { return "sombre"; } }
+function appliquerApparence(m = lireApparence()) {
+  document.documentElement.dataset.mode = m === "verre" && verrePossible() ? "verre" : "sombre";
+}
+function choisirApparence(m) { try { localStorage.setItem(CLE_APPARENCE, m); } catch {} appliquerApparence(m); }
+appliquerApparence();
+
+const MINI = (verre) => `<div class="mini ${verre ? "verre" : ""}"><b>Aujourd'hui</b><span><i style="background:#0A84FF"></i>Prochain cours</span><span><i style="background:#FF453A"></i>DS dans 5 jours</span><span><i style="background:#30D158"></i>Révisions du jour</span><span><i style="background:#BF5AF2"></i>CPGE</span></div>`;
+function choixHtml(actuel) {
+  return `<div class="choix">
+    <button data-mode="sombre" class="${actuel !== "verre" ? "on" : ""}" aria-label="Apple sombre">${MINI(false)}<span class="radio">Apple sombre</span><span class="small">Net et léger</span></button>
+    <button data-mode="verre" class="${actuel === "verre" ? "on" : ""}" aria-label="Verre dépoli">${MINI(true)}<span class="radio">Verre dépoli</span><span class="small">Reflets de couleur</span></button>
+  </div>${verrePossible() ? "" : `<p class="small">Cet appareil ne peut pas afficher l'effet de verre : l'affichage Apple sombre sera utilisé.</p>`}`;
+}
+function brancherChoix(el, auChoix, enregistrer = true) {
+  el.querySelectorAll(".choix button").forEach((b) => (b.onclick = () => {
+    el.querySelectorAll(".choix button").forEach((x) => x.classList.toggle("on", x === b));
+    if (enregistrer) choisirApparence(b.dataset.mode); else appliquerApparence(b.dataset.mode);
+    if (auChoix) auChoix(b.dataset.mode);
+  }));
+}
+// Première connexion sur cet appareil : on demande l'affichage voulu.
+function viewChoixApparence() {
+  document.getElementById("nav").innerHTML = "";
+  let choix = "sombre"; appliquerApparence(choix);
+  const el = mount(`<div style="padding-top:8vh;text-align:center"><h1 style="font-size:30px;margin:0;letter-spacing:-.02em">Choisis ton affichage</h1><p class="small" style="margin-top:8px">Pour cet appareil. Tu pourras changer à tout moment dans Réglages → Apparence.</p></div>` +
+    choixHtml(choix) + `<button class="btn full" data-ok>Continuer</button>`);
+  brancherChoix(el, (m) => (choix = m), false);
+  el.querySelector("[data-ok]").onclick = () => { choisirApparence(choix); render(); };
+}
+
 // ================= NAVIGATION =================
-const NAV = [["home", "⌂", "Accueil"], ["junia", "J", "Junia"], ["cpge", "∑", "CPGE"], ["rev", "↻", "Révisions"], ["prog", "▮", "Progrès"]];
+const ICON = (d) => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const NAV = [
+  ["home", ICON('<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>'), "Accueil"],
+  ["junia", ICON('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>'), "Junia"],
+  ["cpge", ICON('<path d="M18 4H6l7 8-7 8h12"/>'), "CPGE"],
+  ["rev", ICON('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>'), "Révisions"],
+  ["prog", ICON('<path d="M5 20v-8M12 20V5M19 20v-9"/>'), "Progrès"],
+];
 const ROUTES = {
   home: viewHome, dash: viewDash, semaine: viewSemaine, reglages: viewReglages, login: () => go("home"),
   junia: V.viewJunia, chap: V.viewChapter, play: V.viewPlay, print: V.viewPrint,
@@ -205,6 +248,7 @@ const SECTION = { home: "home", dash: "home", semaine: "home", reglages: "home",
 
 function render() {
   if (!S.getUser()) return viewLogin();
+  if (!lireApparence()) return viewChoixApparence();
   const [name = "home", ...args] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   const fn = ROUTES[name] || viewHome;
   let section = SECTION[name];
