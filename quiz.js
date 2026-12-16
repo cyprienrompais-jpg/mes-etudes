@@ -206,7 +206,7 @@ export function runQuiz(el, questions, { immediate = true, titre = "", onDone = 
     const score = results.filter((r) => r.correct).length;
     const pct = Math.round((100 * score) / (results.length || 1));
     onScore({ score, total: results.length, pct, results });
-    let html = `<div class="score">${score} / ${results.length}</div><div class="bar ${pct >= 70 ? "vert" : ""}"><i style="width:${pct}%"></i></div><p style="text-align:center">${pct >= 70 ? "Réussi (70 % ou plus)." : "Pas encore : il faut 70 %. Relis les cartes puis recommence."}</p>`;
+    let html = `<div class="score ${pct >= 70 ? "ok" : "ko"}">${score} / ${results.length}</div><div class="bar ${pct >= 70 ? "vert" : ""}"><i style="width:${pct}%"></i></div><p style="text-align:center">${pct >= 70 ? "Réussi (70 % ou plus)." : "Pas encore : il faut 70 %. Relis les cartes puis recommence."}</p>`;
     if (!immediate) {
       html += `<h3>Correction</h3>` + results.map((r, k) => `<div class="box ${r.correct ? "ok" : "warn"}"><div class="small">Question ${k + 1}</div><div>${md(r.v.enonce || "")}</div>${feedbackHtml(r)}</div>`).join("");
     }

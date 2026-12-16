@@ -184,19 +184,26 @@ ul.list { padding-left: 20px; margin: 6px 0; }
 .dots { display: flex; gap: 3px; margin: 4px 0 14px; }
 .dots i { flex: 1 1 0; min-width: 3px; height: 4px; border-radius: 2px; background: var(--sep); }
 .dots i.on { background: var(--bleu); }
-.notions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.notions .box { margin: 0; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
 
 /* Questions */
 .q { margin: 10px 0; }
 .q .enonce { font-weight: 600; margin-bottom: 10px; }
-.opt { display: block; width: 100%; text-align: left; background: var(--carte2); border: 2px solid transparent; border-radius: 14px; padding: 13px 14px; margin: 8px 0; cursor: pointer; font-size: 17px; }
-.opt.sel { border: 2px solid var(--bleu); color: var(--bleu); }
-.opt.good { border: 2px solid var(--vert); color: var(--vert); }
-.opt.bad { border: 2px solid var(--rouge); color: var(--rouge); }
+.opt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; color: var(--blanc); background: var(--carte2); border: 2px solid transparent; border-radius: 14px; padding: 12px 14px; margin: 8px 0; cursor: pointer; font-size: 17px; }
+.opt::before { content: ""; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid #636366; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #000; }
+.opt.sel { border-color: var(--bleu); }
+.opt.sel::before { border-color: var(--bleu); background: var(--bleu); }
+.opt.good { border-color: var(--vert); background: rgba(48,209,88,.16); }
+.opt.good::before { content: "\2713"; border-color: var(--vert); background: var(--vert); }
+.opt.bad { border-color: var(--rouge); background: rgba(255,69,58,.16); }
+.opt.bad::before { content: "\2715"; border-color: var(--rouge); background: var(--rouge); }
+.grid2 .opt { justify-content: flex-start; }
 .fb { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--carte2); font-size: 15.5px; }
 .fb.good { background: rgba(48,209,88,.16); }
 .fb.bad { background: rgba(255,69,58,.16); }
+.fb.good > b:first-child { color: var(--vert); }
+.fb.bad > b:first-child { color: var(--rouge); }
+.score.ok { color: var(--vert); }
+.score.ko { color: var(--orange); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; margin: 6px 0; }
 .pair select { margin: 0; }
 .circle-pt { cursor: pointer; }
@@ -235,3 +242,5 @@ details summary { cursor: pointer; font-weight: 600; color: var(--bleu); }
 /* Pendant les exercices et les tests, le verre devient presque opaque pour la lecture. */
 html[data-mode="verre"] .card:has(.q), html[data-mode="verre"] .card:has(details) { background: rgba(28,28,30,.94); }
 html[data-mode="verre"] .opt { background: rgba(58,58,62,.92); }
+html[data-mode="verre"] .opt.good { background: rgba(30,90,50,.95); }
+html[data-mode="verre"] .opt.bad { background: rgba(110,35,32,.95); }

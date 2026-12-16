@@ -63,20 +63,21 @@ export function viewChapter(pid) {
     objHtml = `<div class="box ${late ? "warn" : ""}"><div class="row"><div class="grow"><b>Objectif</b><div class="small">${obj ? `Acquis d'ici le ${PL.fmtDay(obj.date)}${pct === 100 ? " · atteint ✓" : late ? " · en retard" : ""}` : "Aucun objectif fixé"}</div></div>
       <select data-obj style="width:auto;margin:0"><option value="">—</option>${[1, 2, 3, 4, 6, 8].map((w) => `<option value="${w}" ${obj?.semaines === w ? "selected" : ""}>${w} sem.</option>`).join("")}</select></div></div>`;
   }
-  const notionsHtml = ch.notions.map((n) => {
+  const colStat = { vert: "var(--vert)", rouge: "var(--rouge)", orange: "var(--orange)", bleu: "var(--bleu)" };
+  const notionsHtml = grp(ch.notions.map((n) => {
     const st = P.notionStatus(ch.id, n.id); const s = P.STATUTS[st];
-    return `<div class="box click" data-go="play/${encodeURIComponent(ch.id)}/notion:${n.id}/0"><span style="font-weight:600">${esc(n.titre)}</span><span>${tag(s.l, s.c)}</span></div>`;
-  }).join("");
+    return `<div class="lig click" data-go="play/${encodeURIComponent(ch.id)}/notion:${n.id}/0"><div class="row">${SQ(colStat[s.c] || "var(--carte2)", s.c === "vert" ? IC.check : IC.livre)}<div class="grow" style="font-weight:600">${esc(n.titre)}</div>${tag(s.l, s.c)}<span class="chev">›</span></div></div>`;
+  }).join(""));
   const el = mount(top(ch.titre) +
     `<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${tag(moduleLabel(ch))}${tag(ch.matiere || "")}${statutTag(ch)}${ds ? tag(`DS le ${PL.fmtDay(ds.start)}`, "rouge") : ""}${ch.etape ? tag(`Étape ${ch.etape}`) : ""}</div>` +
-    `<div class="box"><div class="row"><div class="grow"><b>${pct} % des notions acquises</b><div class="small">${prog.final ? `Meilleur score au test final : ${prog.final.best} %` : "Test final pas encore passé"}</div></div></div><div style="margin-top:8px">${bar(pct, pct === 100)}</div></div>` +
+    `<div class="box ${pct === 100 ? "ok" : ""}"><div class="row"><div class="grow"><b>${pct} % des notions acquises</b><div class="small">${prog.final ? `Meilleur score au test final : ${prog.final.best} %` : "Test final pas encore passé"}</div></div></div><div style="margin-top:8px">${bar(pct, pct === 100)}</div></div>` +
     objHtml +
     (ch.prerequis?.length ? `<div class="small" style="margin-bottom:10px"><b>Prérequis :</b> ${ch.prerequis.map(esc).join(" ; ")}</div>` : "") +
     `<div class="btns" style="margin-bottom:14px"><button class="btn" data-go="play/${encodeURIComponent(ch.id)}/complet/${started && prog.resume ? prog.resume : 0}">${started ? "Continuer" : "Commencer"}</button>
       <button class="btn line" data-go="play/${encodeURIComponent(ch.id)}/relecture/0">Relecture + test</button>
       <button class="btn line" data-go="play/${encodeURIComponent(ch.id)}/final/0">Test final</button></div>` +
     `<div class="small">« Relecture + test » : pour une notion déjà vue ailleurs, tu relis les cartes puis tu passes directement le test.</div>` +
-    `<div class="label">Notions (cartes)</div><div class="notions">${notionsHtml}</div>` +
+    `<div class="label">Notions (cartes)</div>${notionsHtml}` +
     `<div class="btns noprint"><button class="btn line sm" data-go="print/${encodeURIComponent(ch.id)}">Exporter en PDF / imprimer</button></div>`);
   const sel = el.querySelector("[data-obj]");
   if (sel) sel.onchange = () => { P.setObjectif(ch.id, +sel.value || null); viewChapter(pid); toast(sel.value ? "Objectif enregistré" : "Objectif retiré"); };
@@ -164,7 +165,7 @@ export function viewPlay(pid, mode = "complet", stepStr = "0") {
   const isQuiz = ["rappel", "mini", "final"].includes(st.k);
   const el = mount(top(ch.titre) + dots +
     `<div class="card"><div class="kind">${kind}</div>${body}</div>` +
-    `<div class="btns noprint">${k > 0 ? `<button class="btn line" data-prev>← Précédent</button>` : ""}${!isQuiz && !["fin", "finNotion"].includes(st.k) ? `<button class="btn" data-next>Suivant →</button>` : ""}${isQuiz ? `<button class="btn line sm" data-skip>Passer</button>` : ""}</div>` +
+    `<div class="btns noprint">${k > 0 ? `<button class="btn line" data-prev>‹ Précédent</button>` : ""}${!isQuiz && !["fin", "finNotion"].includes(st.k) ? `<button class="btn" data-next>Suivant ›</button>` : ""}${isQuiz ? `<button class="btn line sm" data-skip>Passer</button>` : ""}</div>` +
     `<div class="btns noprint"><a class="btn line sm" target="_blank" rel="noopener" href="${askClaudeUrl({ ...ctx, carte: ctxCarte })}">Demander à Claude</a><button class="btn line sm" data-report>Signaler une erreur</button></div>`);
   el.querySelector("[data-prev]")?.addEventListener("click", () => go(url(k - 1)));
   el.querySelector("[data-next]")?.addEventListener("click", next);
