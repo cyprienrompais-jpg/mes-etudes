@@ -83,6 +83,18 @@ hr { border: 0; border-top: 1px solid var(--sep); margin: 16px 0; }
 .tag.orange { background: rgba(255,159,10,.2); color: var(--orange); }
 
 /* Boutons arrondis : action principale en bleu, secondaire sur fond de carte */
+.ico { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.chev { color: #8E8E93; font-size: 22px; line-height: 1; flex: none; }
+.hero { padding: 18px 18px 20px; }
+.heroT { font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin: 4px 0 6px; }
+.stat { padding: 14px 16px; }
+.statN { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.box.grp { padding: 4px 16px; }
+.box.grp > .row:not(.lig) { padding: 10px 0; }
+.row.lig { padding: 10px 0; border-bottom: .5px solid var(--sep); cursor: pointer; }
+.row.lig:last-child { border-bottom: 0; }
+.heure { width: 54px; flex: none; font-size: 17px; color: var(--bleu); }
+.heure.r { color: var(--rouge); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; background: var(--bleu); color: #fff; border: 0; border-radius: 14px; padding: 11px 18px; font-weight: 600; cursor: pointer; text-decoration: none; }
 .btn.line { background: var(--carte2); color: var(--blanc); }
 .btn.full { width: 100%; }

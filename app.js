@@ -56,21 +56,37 @@ function viewLogin(mode = S.authLinkType ? "setpwd" : "login") {
 }
 
 // ================= ACCUEIL =================
+const SQ = (couleur, d) => `<span class="ico" style="background:${couleur}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg></span>`;
+const IC = {
+  cours: '<path d="M4 5h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z"/>',
+  ds: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/>',
+  rendu: '<path d="M5 12l5 5 9-10"/>',
+  rev: '<path d="M20 11a8 8 0 1 0-2.3 5.6"/><path d="M20 4v7h-7"/>',
+  junia: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/>',
+  cpge: '<path d="M5 19L19 5"/><path d="M7 7h4M5 9v4M15 17h4M17 15v4"/>',
+  sem: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  cible: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'
+};
+const joursTxt = (iso) => { const j = P.daysUntil(iso); return j <= 0 ? "aujourd'hui" : j === 1 ? "demain" : `dans ${j} j`; };
 function viewHome() {
   const c = PL.nextCourse(), ds = PL.upcomingDS()[0], r = PL.nextRendu();
-  const line = (lab, val, cls = "") => `<div class="row" style="padding:4px 0"><span class="small" style="width:118px;flex:none">${lab}</span><span class="grow ${cls}" style="font-weight:600">${val}</span></div>`;
-  const dsTxt = ds ? `${esc(ds.titre)} · ${PL.fmtDay(ds.start)}` : "Aucun";
-  const dsCls = ds && P.daysUntil(ds.start) <= 7 ? "c-r" : "";
-  const dash = PL.events().length || ds || r
-    ? line("Prochain cours", c ? `${esc(c.titre)} · ${P.daysUntil(c.start) === 0 ? "aujourd'hui" : PL.fmtDay(c.start)} ${PL.fmtTime(c.start)}` : "Aucun") + line("Prochain DS", dsTxt, dsCls) + line("À rendre", r ? `${esc(r.titre)} · ${PL.fmtDay(r.date)}` : "Rien")
-    : `<p class="small">Importe ton planning Mauria (.ics) pour voir ici ton prochain cours, ton prochain DS et ton prochain travail à rendre.</p>`;
   const due = P.dueReviews().length;
+  const jDS = ds ? P.daysUntil(ds.start) : null;
+  const aucun = !(PL.events().length || ds || r);
+  const hero = aucun
+    ? `<div class="box click" data-go="dash"><div class="row">${SQ("var(--bleu)", IC.sem)}<div class="grow"><b>Importe ton planning</b><div class="small">Fichier .ics de Mauria : prochain cours, DS et travaux à rendre apparaissent ici.</div></div><span class="chev">›</span></div></div>`
+    : `<div class="box click hero" data-go="dash"><div class="small">Prochain cours</div><div class="heroT">${c ? esc(c.titre) : "Aucun cours à venir"}</div>${c ? `<div class="small">${P.daysUntil(c.start) === 0 ? "Aujourd'hui" : PL.fmtDay(c.start)} · ${PL.fmtTime(c.start)}${c.lieu ? " · " + esc(c.lieu) : ""}</div>` : ""}</div>`;
+  const stats = `<div class="grid2" style="margin-bottom:12px">
+    <div class="box click stat" data-go="dash" style="margin:0"><div class="statN" style="color:${jDS !== null && jDS <= 7 ? "var(--rouge)" : "var(--orange)"}">${ds ? (jDS <= 0 ? "Auj." : jDS + " j") : "–"}</div><div class="small">${ds ? "Prochain DS" : "Aucun DS"}</div></div>
+    <div class="box click stat" data-go="rev" style="margin:0"><div class="statN" style="color:var(--vert)">${due}</div><div class="small">Révision${due > 1 ? "s" : ""} du jour</div></div></div>`;
+  const rendu = r ? `<div class="label">À rendre</div><div class="box grp click" data-go="dash"><div class="row">${SQ("var(--orange)", IC.rendu)}<div class="grow"><div style="font-weight:600">${esc(r.titre)}</div><div class="small">${PL.fmtDay(r.date)} · ${joursTxt(r.date)}</div></div><span class="chev">›</span></div></div>` : "";
+  const dsLigne = ds ? `<div class="label">Prochain DS</div><div class="box grp click" data-go="dash"><div class="row">${SQ("var(--rouge)", IC.ds)}<div class="grow"><div style="font-weight:600">${esc(ds.titre)}</div><div class="small">${PL.fmtDay(ds.start)} · ${joursTxt(ds.start)}</div></div><span class="chev">›</span></div></div>` : "";
   mount(top(APP_NAME, { backBtn: false, right: `<button class="back" data-go="reglages" aria-label="Réglages">⚙</button>` }) +
-    `<div class="box click acc" data-go="dash"><div class="row"><b class="grow">Tableau de bord</b><span>›</span></div>${dash}</div>` +
-    `<div class="box click ${due ? "acc" : ""}" data-go="rev"><div class="row"><div class="grow"><b>Révisions du jour</b><div class="small">${due ? `${due} notion${due > 1 ? "s" : ""} à revoir` : "Rien à revoir aujourd'hui"}</div></div><span>›</span></div></div>` +
-    `<div class="label">Modules</div><div class="grid2">
-      <div class="box click" data-go="junia" style="margin:0"><div class="big">Junia</div><div class="small">Mes cours · Anglais TOEIC</div></div>
-      <div class="box click" data-go="cpge" style="margin:0"><div class="big">CPGE</div><div class="small">MPSI · PTSI</div></div>
+    hero + stats + dsLigne + rendu +
+    `<div class="label">Modules</div><div class="box grp">
+      <div class="row lig click" data-go="junia">${SQ("var(--bleu)", IC.junia)}<div class="grow"><div style="font-weight:600">Junia</div><div class="small">Mes cours · Anglais TOEIC</div></div><span class="chev">›</span></div>
+      <div class="row lig click" data-go="cpge">${SQ("var(--violet)", IC.cpge)}<div class="grow"><div style="font-weight:600">CPGE</div><div class="small">MPSI · PTSI</div></div><span class="chev">›</span></div>
+      <div class="row lig click" data-go="semaine">${SQ("var(--ciel)", IC.sem)}<div class="grow"><div style="font-weight:600">Emploi du temps</div><div class="small">Vue de la semaine</div></div><span class="chev">›</span></div>
     </div>`);
 }
 
@@ -83,28 +99,28 @@ function viewDash() {
   let todays = evs.filter((e) => sameDay(e.start, now));
   if (!todays.some((e) => e.end > now.toISOString())) { jour = new Date(now); jour.setDate(now.getDate() + 1); labelJour = "Demain"; todays = evs.filter((e) => sameDay(e.start, jour)); }
   const next = PL.nextCourse();
-  const evRow = (e) => `<div class="box ${e.type === "ds" ? "warn" : next && e.uid === next.uid ? "acc" : ""}" style="padding:10px 12px"><div class="row"><b style="width:52px;flex:none">${PL.fmtTime(e.start)}</b><div class="grow"><div style="font-weight:600">${esc(e.titre)}</div><div class="small">${esc(e.lieu)}${e.end ? ` · jusqu'à ${PL.fmtTime(e.end)}` : ""}</div></div>${e.type === "ds" ? tag("DS", "rouge") : ""}</div></div>`;
+  const evRow = (e) => `<div class="box ${e.type === "ds" ? "warn" : next && e.uid === next.uid ? "acc" : ""}" style="padding:10px 14px"><div class="row"><b class="heure ${e.type === "ds" ? "r" : ""}">${PL.fmtTime(e.start)}</b><div class="grow"><div style="font-weight:600">${esc(e.titre)}</div><div class="small">${esc(e.lieu)}${e.end ? ` · jusqu'à ${PL.fmtTime(e.end)}` : ""}</div></div>${e.type === "ds" ? tag("DS", "rouge") : ""}</div></div>`;
   const dsList = PL.upcomingDS();
   const chName = (id) => CT.getChapter(id)?.titre || "chapitre supprimé";
   const dsHtml = dsList.map((d) => {
     const links = PL.dsLinks(d.uid);
     const j = P.daysUntil(d.start);
-    return `<div class="box ${j <= 7 ? "warn" : ""}"><div class="row"><div class="grow"><b>${esc(d.titre)}</b><div class="small">${PL.fmtDay(d.start)}${d.manuel ? "" : " " + PL.fmtTime(d.start)} · ${j <= 0 ? "aujourd'hui" : `dans ${j} j`}</div></div>${tag("DS", j <= 7 ? "rouge" : "orange")}</div>
+    return `<div class="box ${j <= 7 ? "warn" : ""}"><div class="row">${SQ(j <= 7 ? "var(--rouge)" : "var(--orange)", IC.ds)}<div class="grow"><b>${esc(d.titre)}</b><div class="small">${PL.fmtDay(d.start)}${d.manuel ? "" : " " + PL.fmtTime(d.start)} · ${j <= 0 ? "aujourd'hui" : `dans ${j} j`}</div></div>${tag("DS", j <= 7 ? "rouge" : "orange")}</div>
       <div class="small" style="margin-top:6px">À réviser : ${links.length ? links.map((id) => `<a href="#/chap/${encodeURIComponent(id)}">${esc(chName(id))}</a>`).join(", ") : "aucun chapitre choisi"}</div>
       <div class="btns"><button class="btn line sm" data-link="${esc(d.uid)}">Choisir les chapitres</button>${d.manuel ? `<button class="btn line sm" data-delds="${esc(d.uid)}">Supprimer</button>` : ""}</div></div>`;
   }).join("") || `<p class="small">Aucun DS à venir.</p>`;
   const rendus = PL.rendus().filter((r) => !r.fait);
-  const rHtml = rendus.map((r) => `<div class="box"><div class="row"><div class="grow"><b>${esc(r.titre)}</b><div class="small">${esc(r.matiere || "")} · pour le ${PL.fmtDay(r.date)}</div></div><button class="btn sm" data-fait="${esc(r.id)}">Fait ✓</button></div></div>`).join("") || `<p class="small">Rien à rendre.</p>`;
+  const rHtml = rendus.map((r) => `<div class="box"><div class="row">${SQ("var(--orange)", IC.rendu)}<div class="grow"><b>${esc(r.titre)}</b><div class="small">${esc(r.matiere || "")} · pour le ${PL.fmtDay(r.date)}</div></div><button class="btn sm" data-fait="${esc(r.id)}">Fait ✓</button></div></div>`).join("") || `<p class="small">Rien à rendre.</p>`;
   const objectifs = Object.entries(S.list("progress")).filter(([, p]) => p.objectif).map(([id, p]) => ({ ch: CT.getChapter(id), ...p.objectif })).filter((o) => o.ch).sort((a, b) => a.date.localeCompare(b.date));
-  const oHtml = objectifs.map((o) => { const pct = P.chapterPct(o.ch); const late = P.daysUntil(o.date) < 0 && pct < 100; return `<div class="box click ${late ? "warn" : ""}" data-go="chap/${encodeURIComponent(o.ch.id)}"><div class="row"><div class="grow"><b>${esc(o.ch.titre)}</b><div class="small">${esc(o.ch.fil || "")} · acquis d'ici le ${PL.fmtDay(o.date)}</div></div><b>${pct} %</b></div></div>`; }).join("") || `<p class="small">Aucun objectif. Fixe-en un depuis un chapitre CPGE.</p>`;
+  const oHtml = objectifs.map((o) => { const pct = P.chapterPct(o.ch); const late = P.daysUntil(o.date) < 0 && pct < 100; return `<div class="box click ${late ? "warn" : ""}" data-go="chap/${encodeURIComponent(o.ch.id)}"><div class="row">${SQ("var(--violet)", IC.cible)}<div class="grow"><b>${esc(o.ch.titre)}</b><div class="small">${esc(o.ch.fil || "")} · acquis d'ici le ${PL.fmtDay(o.date)}</div></div><b>${pct} %</b></div></div>`; }).join("") || `<p class="small">Aucun objectif. Fixe-en un depuis un chapitre CPGE.</p>`;
   const meta = PL.planningMeta();
   const due = P.dueReviews().length;
   const el = mount(top("Tableau de bord") +
     `<div class="label">${labelJour} ${evs.length ? "" : ""}</div>` + (todays.length ? todays.map(evRow).join("") : `<p class="small">${evs.length ? "Pas de cours." : "Aucun planning importé."}</p>`) +
-    `<div class="box click acc" data-go="semaine" style="margin-top:12px"><div class="row"><div class="grow"><b>Emploi du temps de la semaine</b><div class="small">Vue planning, semaine par semaine</div></div><span>›</span></div></div>` +
+    `<div class="box grp click" data-go="semaine" style="margin-top:12px"><div class="row">${SQ("var(--ciel)", IC.sem)}<div class="grow"><b>Emploi du temps de la semaine</b><div class="small">Vue planning, semaine par semaine</div></div><span class="chev">›</span></div></div>` +
     `<h2>DS et examens</h2>${dsHtml}<div class="btns"><button class="btn line sm" data-addds>+ Ajouter un DS</button></div>` +
     `<h2>Travaux à rendre</h2>${rHtml}<div class="btns"><button class="btn line sm" data-addr>+ Ajouter un travail à rendre</button></div>` +
-    `<h2>Révisions du jour</h2><div class="box click" data-go="rev"><b>${due}</b> notion${due > 1 ? "s" : ""} à revoir</div>` +
+    `<h2>Révisions du jour</h2><div class="box grp click" data-go="rev"><div class="row">${SQ("var(--vert)", IC.rev)}<div class="grow"><b>${due}</b> notion${due > 1 ? "s" : ""} à revoir</div><span class="chev">›</span></div></div>` +
     `<h2>Objectifs CPGE</h2>${oHtml}` +
     `<hr><div class="small">${meta ? `Planning importé le ${PL.fmtDay(meta.date)} (${meta.n} créneaux).` : "Planning : pas encore importé."}</div><div class="btns"><button class="btn line" data-ics>Importer le planning Mauria (.ics)</button></div>`);
   el.querySelector("[data-ics]").onclick = importIcs;
