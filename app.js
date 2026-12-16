@@ -5,7 +5,7 @@ import * as PL from "./planning.js";
 import * as CT from "./content.js";
 import { APP_NAME } from "./config.js";
 import { esc } from "./render.js";
-import { top, mount, go, toast, modal, tag, readFile, $app } from "./ui.js";
+import { top, mount, go, toast, modal, tag, readFile, $app, SQ, IC } from "./ui.js";
 import * as V from "./views-cours.js";
 import { viewSemaine } from "./semaine.js";
 
@@ -56,17 +56,6 @@ function viewLogin(mode = S.authLinkType ? "setpwd" : "login") {
 }
 
 // ================= ACCUEIL =================
-const SQ = (couleur, d) => `<span class="ico" style="background:${couleur}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg></span>`;
-const IC = {
-  cours: '<path d="M4 5h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z"/>',
-  ds: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/>',
-  rendu: '<path d="M5 12l5 5 9-10"/>',
-  rev: '<path d="M20 11a8 8 0 1 0-2.3 5.6"/><path d="M20 4v7h-7"/>',
-  junia: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/>',
-  cpge: '<path d="M5 19L19 5"/><path d="M7 7h4M5 9v4M15 17h4M17 15v4"/>',
-  sem: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
-  cible: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'
-};
 const joursTxt = (iso) => { const j = P.daysUntil(iso); return j <= 0 ? "aujourd'hui" : j === 1 ? "demain" : `dans ${j} j`; };
 function viewHome() {
   const c = PL.nextCourse(), ds = PL.upcomingDS()[0], r = PL.nextRendu();

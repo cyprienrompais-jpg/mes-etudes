@@ -7,15 +7,17 @@ import { ETAPES, SUITE, TEST_PASSAGE, annee1, annee2 } from "./cpge-catalog.js";
 import { TOEIC_INFO, niveauTest, niveauEstime } from "./toeic.js";
 import { esc, md, blocks, askClaudeUrl, plain, LEGENDE_TEXTE } from "./render.js";
 import { runQuiz, renderQuestion, feedbackHtml, shuffle } from "./quiz.js";
-import { top, mount, go, toast, modal, tag, bar } from "./ui.js";
+import { top, mount, go, toast, modal, tag, bar, SQ, IC, couleurDe, grp } from "./ui.js";
 
 const statutTag = (ch) => (ch.statut === "verifie" ? tag("vérifié", "vert") : tag("à vérifier", "orange"));
 const moduleLabel = (ch) => (ch.module === "cpge" ? `CPGE ${ch.fil || ""}`.trim() : ch.module === "toeic" ? "Anglais (TOEIC)" : "Junia");
 
 function chapterRow(ch, extra = "") {
   const pct = P.chapterPct(ch);
-  return `<div class="box click" data-go="chap/${encodeURIComponent(ch.id)}"><div class="row"><div class="grow"><div style="font-weight:700">${esc(ch.titre)}</div><div class="small">${esc(ch.matiere || "")} · ${ch.notions.length} notions · ${pct} % acquis</div></div>${extra}</div><div style="margin-top:8px">${bar(pct, pct === 100)}</div></div>`;
+  const col = pct === 100 ? "var(--vert)" : ch.module === "cpge" ? "var(--violet)" : ch.module === "toeic" ? "var(--ciel)" : couleurDe(ch.matiere);
+  return `<div class="lig click" data-go="chap/${encodeURIComponent(ch.id)}"><div class="row">${SQ(col, pct === 100 ? IC.check : IC.livre)}<div class="grow"><div style="font-weight:600">${esc(ch.titre)}</div><div class="small">${esc(ch.matiere || "")} · ${ch.notions.length} notions · ${pct} % acquis</div></div>${extra}<span class="chev">›</span></div><div style="margin:8px 0 2px 42px">${bar(pct, pct === 100)}</div></div>`;
 }
+const todoRow = (e, extra = "") => `<div class="lig click" data-go="todo/${encodeURIComponent(e.pid)}"><div class="row">${SQ("var(--carte2)", IC.livre)}<div class="grow"><div style="font-weight:600;color:#EBEBF5">${esc(e.t)}</div>${e.m ? `<div class="small">${esc(e.m)}</div>` : ""}</div>${extra}${tag("à rédiger")}<span class="chev">›</span></div></div>`;
 
 // ================= JUNIA =================
 // Écran 1 : la liste des matières. Écran 2 (junia/<matière>) : les chapitres de cette matière.
@@ -29,7 +31,7 @@ export function viewJunia(matiere) {
     const list = parMatiere[matiere] || [];
     list.sort((a, b) => (a.ds && b.ds ? a.ds.start.localeCompare(b.ds.start) : a.ds ? -1 : b.ds ? 1 : a.ch.titre.localeCompare(b.ch.titre, "fr", { numeric: true })));
     return mount(top(matiere) +
-      (list.length ? list.map((x) => chapterRow(x.ch, dsTag(x.ds))).join("") : `<p class="small">Aucun chapitre dans cette matière.</p>`));
+      (list.length ? grp(list.map((x) => chapterRow(x.ch, dsTag(x.ds))).join("")) : `<p class="small">Aucun chapitre dans cette matière.</p>`));
   }
 
   const matieres = Object.entries(parMatiere).map(([m, list]) => {
@@ -39,9 +41,9 @@ export function viewJunia(matiere) {
   });
   matieres.sort((a, b) => (a.ds && b.ds ? a.ds.start.localeCompare(b.ds.start) : a.ds ? -1 : b.ds ? 1 : a.m.localeCompare(b.m, "fr")));
   mount(top("Junia", { backBtn: false }) +
-    `<div class="box click acc" data-go="toeic"><div class="row"><div class="grow"><div class="big">Anglais · préparation TOEIC</div><div class="small">Objectif ${TOEIC_INFO.objectif} points (B2)</div></div><span>›</span></div></div>` +
+    grp(`<div class="lig click" data-go="toeic"><div class="row">${SQ("var(--ciel)", IC.langue)}<div class="grow"><div style="font-weight:600">Anglais · préparation TOEIC</div><div class="small">Objectif ${TOEIC_INFO.objectif} points (B2)</div></div><span class="chev">›</span></div></div>`) +
     (matieres.length ? `<div class="label">Mes matières</div>` : "") +
-    matieres.map((x) => `<div class="box click" data-go="junia/${encodeURIComponent(x.m)}"><div class="row"><div class="grow"><div style="font-weight:700">${esc(x.m)}</div><div class="small">${x.n} chapitre${x.n > 1 ? "s" : ""} · ${x.pct} % acquis</div></div>${dsTag(x.ds)}<span>›</span></div><div style="margin-top:8px">${bar(x.pct, x.pct === 100)}</div></div>`).join("") +
+    (matieres.length ? grp(matieres.map((x) => `<div class="lig click" data-go="junia/${encodeURIComponent(x.m)}"><div class="row">${SQ(couleurDe(x.m), IC.livre)}<div class="grow"><div style="font-weight:600">${esc(x.m)}</div><div class="small">${x.n} chapitre${x.n > 1 ? "s" : ""} · ${x.pct} % acquis</div></div>${dsTag(x.ds)}<span class="chev">›</span></div><div style="margin:8px 0 2px 42px">${bar(x.pct, x.pct === 100)}</div></div>`).join("")) : "") +
     (!chs.length ? `<div class="box dashed"><b>Aucun cours importé pour l'instant.</b><p class="small">Donne ton fichier de cours à Claude : il te rendra un fichier par chapitre (.json), transformé en cartes selon ta charte. Importe-les ici.</p></div>` : "") +
     `<div class="btns"><button class="btn line" data-go="reglages">Importer un chapitre</button></div>`);
 }
@@ -217,7 +219,7 @@ function filStats(fil) {
 export function viewCpge() {
   mount(top("CPGE", { backBtn: false }) +
     `<p class="small">Deux parcours séparés : chacun a sa propre progression.</p>` +
-    ["MPSI", "PTSI"].map((f) => { const s = filStats(f); return `<div class="box click" data-go="cpge/${f}"><div class="row"><div class="grow"><div class="big">${f}</div><div class="small">${s.pct} % des chapitres rédigés acquis · ${s.rediges}/${s.total} chapitres rédigés</div></div><span>›</span></div><div style="margin-top:8px">${bar(s.pct)}</div></div>`; }).join(""));
+    grp(["MPSI", "PTSI"].map((f) => { const s = filStats(f); return `<div class="lig click" data-go="cpge/${f}"><div class="row">${SQ(f === "MPSI" ? "var(--violet)" : "var(--ciel)", IC.cpge)}<div class="grow"><div style="font-weight:600;font-size:19px">${f}</div><div class="small">${s.pct} % des chapitres rédigés acquis · ${s.rediges}/${s.total} chapitres rédigés</div></div><span class="chev">›</span></div><div style="margin:8px 0 2px 42px">${bar(s.pct)}</div></div>`; }).join("")));
 }
 
 const getAnnee = (fil) => S.get("settings", `annee-${fil}`, 1);
@@ -239,7 +241,7 @@ export function viewCpgeFil(fil) {
       const redig = items.filter((e) => e.ch);
       const done = redig.length && redig.every((e) => P.chapterPct(e.ch) === 100);
       html += `<div class="label">Étape ${i + 1} · ${esc(nom)} ${i === current ? tag("en cours", "bleu") : done ? tag("terminée", "vert") : ""}</div>`;
-      html += items.map((e) => e.ch ? chapterRow(e.ch) : `<div class="box dashed click" data-go="todo/${encodeURIComponent(e.pid)}"><div class="row"><div class="grow">${esc(e.t)}<div class="small">${esc(e.m)}</div></div>${tag("à rédiger")}</div></div>`).join("");
+      html += grp(items.map((e) => e.ch ? chapterRow(e.ch) : todoRow(e)).join(""));
     });
   } else {
     const suite = getSuite(fil);
@@ -254,14 +256,14 @@ export function viewCpgeFil(fil) {
       const mats = [...new Set(list.map((e) => e.m))];
       mats.forEach((m) => {
         html += `<div class="label">${esc(m)}</div>`;
-        html += list.filter((e) => e.m === m).map((e) => {
+        html += grp(list.filter((e) => e.m === m).map((e) => {
           const pre = (e.pre || []).map((id) => {
             const c = CT.getChapter(`${fil}~${id}`);
             const st = c ? (P.chapterPct(c) === 100 ? ["acquis", "vert"] : P.chapterStarted(c) ? ["à revoir", "rouge"] : ["non vérifié", ""]) : ["non vérifié", ""];
             return `<span class="small">${esc(CT.catalogTitle(id))} ${tag(st[0], st[1])}</span>`;
           }).join(" · ");
-          return e.ch ? chapterRow(e.ch) : `<div class="box dashed click" data-go="todo/${encodeURIComponent(e.pid)}"><div class="row"><div class="grow">${esc(e.t)}</div>${tag("à rédiger")}</div>${pre ? `<div style="margin-top:6px">Prérequis : ${pre}</div>` : ""}</div>`;
-        }).join("");
+          return e.ch ? chapterRow(e.ch) : `<div class="lig click" data-go="todo/${encodeURIComponent(e.pid)}"><div class="row">${SQ("var(--carte2)", IC.livre)}<div class="grow" style="font-weight:600;color:#EBEBF5">${esc(e.t)}</div>${tag("à rédiger")}<span class="chev">›</span></div>${pre ? `<div class="small" style="margin:4px 0 2px 42px">Prérequis : ${pre}</div>` : ""}</div>`;
+        }).join(""));
       });
     }
   }
@@ -278,7 +280,7 @@ export function viewLib(fil, q = "") {
     const n = query.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     const f = all.filter((e) => !n || (e.t + " " + e.m + (e.ch ? " " + e.ch.notions.map((x) => x.titre).join(" ") : "")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(n));
     const mats = [...new Set(f.map((e) => e.m))];
-    return mats.map((m) => `<div class="label">${esc(m)}</div>` + f.filter((e) => e.m === m).map((e) => e.ch ? chapterRow(e.ch, tag(e.an === 1 ? "1re année" : e.suite)) : `<div class="box dashed click" data-go="todo/${encodeURIComponent(e.pid)}"><div class="row"><div class="grow">${esc(e.t)}</div>${tag(e.an === 1 ? "1re année" : e.suite)} ${tag("à rédiger")}</div></div>`).join("")).join("") || `<p>Aucun résultat.</p>`;
+    return mats.map((m) => `<div class="label">${esc(m)}</div>` + grp(f.filter((e) => e.m === m).map((e) => e.ch ? chapterRow(e.ch, tag(e.an === 1 ? "1re année" : e.suite)) : todoRow({ ...e, m: "" }, tag(e.an === 1 ? "1re année" : e.suite))).join(""))).join("") || `<p>Aucun résultat.</p>`;
   };
   const el = mount(top(`Bibliothèque ${fil}`) + `<input type="search" data-q placeholder="Rechercher une notion, un chapitre…" value="${esc(q)}"><div data-res>${render(q)}</div>`);
   const inp = el.querySelector("[data-q]");
@@ -307,7 +309,7 @@ export function viewToeic() {
   mount(top("Anglais · TOEIC") +
     `<div class="box acc"><div class="big">Objectif : ${TOEIC_INFO.objectif} points</div><ul class="list small">${TOEIC_INFO.lignes.map((l) => `<li>${md(l)}</li>`).join("")}</ul></div>` +
     `<div class="box ${niv ? "ok" : ""}"><div class="row"><div class="grow"><b>Test de niveau</b><div class="small">${niv ? `Dernier résultat : ${niv.score}/15 → niveau estimé ${niv.cecrl} (${niv.toeic}). Estimation indicative.` : "15 questions (grammaire, vocabulaire, écoute) pour situer ton point de départ."}</div></div><button class="btn sm" data-go="toeic-niveau">${niv ? "Repasser" : "Commencer"}</button></div></div>` +
-    `<div class="label">Chapitres</div>` + CT.toeicList().map((c) => chapterRow(CT.getChapter(c.id), tag(c.niveauCECRL))).join("") +
+    `<div class="label">Chapitres</div>` + grp(CT.toeicList().map((c) => chapterRow(CT.getChapter(c.id), tag(c.niveauCECRL))).join("")) +
     `<p class="small">Pour l'écoute, touche « Écouter » : c'est la voix de synthèse de ton appareil. Mets le son.</p>`);
 }
 
@@ -323,7 +325,7 @@ export function viewRev() {
   const due = P.dueReviews().map((r) => ({ ...r, ch: CT.getChapter(r.chId) })).filter((r) => r.ch && r.ch.notions.some((n) => n.id === r.nId));
   const total = Object.keys(S.list("review")).length;
   if (!due.length) {
-    return mount(top("Révisions", { backBtn: false }) + `<div class="box ok"><b>Rien à réviser aujourd'hui.</b><p class="small">${total ? `${total} notions sont dans ta boucle de révision.` : "Les notions entrent ici dès que tu termines leur mini-test."} Elles reviennent à J+1, J+3, J+7 puis J+21, et repartent à J+1 si tu te trompes.</p></div>`);
+    return mount(top("Révisions", { backBtn: false }) + `<div class="box ok"><div class="row" style="align-items:flex-start">${SQ("var(--vert)", IC.check)}<div class="grow"><b>Rien à réviser aujourd'hui.</b><p class="small">${total ? `${total} notions sont dans ta boucle de révision.` : "Les notions entrent ici dès que tu termines leur mini-test."} Elles reviennent à J+1, J+3, J+7 puis J+21, et repartent à J+1 si tu te trompes.</p></div></div></div>`);
   }
   const item = due[0];
   const n = item.ch.notions.find((x) => x.id === item.nId);
@@ -346,11 +348,11 @@ export function viewRev() {
 
 // ================= PROGRESSION =================
 export function viewProg() {
-  const row = (titre, list) => {
+  const row = (titre, list, ic, col) => {
     const chs = list.filter(Boolean);
     const pct = chs.length ? Math.round(chs.reduce((s, c) => s + P.chapterPct(c), 0) / chs.length) : 0;
     const notions = chs.reduce((s, c) => s + c.notions.filter((n) => P.notionStatus(c.id, n.id) === "acquise").length, 0);
-    return `<div class="box"><div class="row"><div class="grow"><b>${esc(titre)}</b><div class="small">${notions} notion${notions > 1 ? "s" : ""} acquise${notions > 1 ? "s" : ""} · ${chs.length} chapitre${chs.length > 1 ? "s" : ""} disponible${chs.length > 1 ? "s" : ""}</div></div><b>${pct} %</b></div><div style="margin-top:8px">${bar(pct, pct === 100)}</div></div>`;
+    return `<div class="lig"><div class="row">${SQ(col, ic)}<div class="grow"><div style="font-weight:600">${esc(titre)}</div><div class="small">${notions} notion${notions > 1 ? "s" : ""} acquise${notions > 1 ? "s" : ""} · ${chs.length} chapitre${chs.length > 1 ? "s" : ""} disponible${chs.length > 1 ? "s" : ""}</div></div><b class="pctN" style="color:${pct === 100 ? "var(--vert)" : "#fff"}">${pct} %</b></div><div style="margin:8px 0 2px 42px">${bar(pct, pct === 100)}</div></div>`;
   };
   const junia = CT.juniaChapters().map((c) => CT.getChapter(c.id));
   const y1 = (f) => CT.cpgeYear1(f).map((e) => e.ch);
@@ -358,10 +360,10 @@ export function viewProg() {
   const due = P.dueReviews().length;
   const totalRev = Object.keys(S.list("review")).length;
   mount(top("Progression", { backBtn: false }) +
-    `<div class="label">Junia</div>` + row("Cours Junia", junia) + row("Anglais · TOEIC", CT.toeicList().map((c) => CT.getChapter(c.id))) +
-    `<div class="label">CPGE · MPSI</div>` + row("1re année", y1("MPSI")) + row("2e année", y2("MPSI")) +
-    `<div class="label">CPGE · PTSI</div>` + row("1re année", y1("PTSI")) + row("2e année (PT)", y2("PTSI")) +
-    `<div class="label">Révisions</div><div class="box click" data-go="rev"><b>${due}</b> à faire aujourd'hui · ${totalRev} notions suivies</div>` +
+    `<div class="label">Junia</div>` + grp(row("Cours Junia", junia, IC.junia, "var(--bleu)") + row("Anglais · TOEIC", CT.toeicList().map((c) => CT.getChapter(c.id)), IC.langue, "var(--ciel)")) +
+    `<div class="label">CPGE · MPSI</div>` + grp(row("1re année", y1("MPSI"), IC.cpge, "var(--violet)") + row("2e année", y2("MPSI"), IC.cpge, "var(--violet)")) +
+    `<div class="label">CPGE · PTSI</div>` + grp(row("1re année", y1("PTSI"), IC.cpge, "var(--ciel)") + row("2e année (PT)", y2("PTSI"), IC.cpge, "var(--ciel)")) +
+    `<div class="label">Révisions</div>` + grp(`<div class="lig click" data-go="rev"><div class="row">${SQ("var(--vert)", IC.rev)}<div class="grow"><b>${due}</b> à faire aujourd'hui · ${totalRev} notions suivies</div><span class="chev">›</span></div></div>`) +
     `<p class="small">Les acquis Junia et les acquis CPGE sont comptés à part, et MPSI et PTSI aussi.</p>`);
 }
 
