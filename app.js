@@ -256,6 +256,7 @@ function render() {
   if (!lireApparence()) return viewChoixApparence();
   const [name = "home", ...args] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   const fn = ROUTES[name] || viewHome;
+  document.documentElement.dataset.ecran = ["play", "rev", "toeic-niveau", "passage"].includes(name) ? "exercice" : "";
   let section = SECTION[name];
   if (!section && ["chap", "play", "print"].includes(name)) { const ch = CT.getChapter(args[0]); section = ch?.module === "cpge" ? "cpge" : ch ? "junia" : "home"; }
   document.getElementById("nav").innerHTML = `<div>${NAV.map(([k, i, l]) => `<button data-nav="${k}" class="${section === k ? "on" : ""}"><span class="i">${i}</span>${l}</button>`).join("")}</div>`;

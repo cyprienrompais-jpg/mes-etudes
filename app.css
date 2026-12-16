@@ -48,6 +48,21 @@ html[data-mode="verre"] .modal > div, html[data-mode="verre"] .opt {
   backdrop-filter: var(--flou); -webkit-backdrop-filter: var(--flou); border: 1px solid rgba(255,255,255,.18);
 }
 
+/* Verre dépoli : plus opaque pendant les exercices et les tests (lecture), sans flou */
+html[data-mode="verre"][data-ecran="exercice"] { --carte: rgba(28,28,30,.95); --carte2: rgba(58,58,62,.95); }
+html[data-mode="verre"][data-ecran="exercice"] .box, html[data-mode="verre"][data-ecran="exercice"] .card,
+html[data-mode="verre"][data-ecran="exercice"] .tab, html[data-mode="verre"][data-ecran="exercice"] .formula,
+html[data-mode="verre"][data-ecran="exercice"] .cell, html[data-mode="verre"][data-ecran="exercice"] details {
+  backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(28,28,30,.95);
+}
+/* Réglage système « réduire la transparence » : le verre devient presque opaque */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-mode="verre"] { --carte: rgba(28,28,30,.97); --carte2: rgba(58,58,62,.97); }
+  html[data-mode="verre"] .box, html[data-mode="verre"] .card, html[data-mode="verre"] .tab, html[data-mode="verre"] .formula,
+  html[data-mode="verre"] .cell, html[data-mode="verre"] details, html[data-mode="verre"] .modal > div, html[data-mode="verre"] .opt,
+  html[data-mode="verre"] .nav { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
 /* Barre du haut : bouton retour bleu et grand titre */
 .top { position: sticky; top: 0; z-index: 5; background: rgba(0,0,0,.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); display: flex; align-items: center; gap: 8px; padding: 12px 0 10px; margin: 0 -16px 14px; padding-left: 16px; padding-right: 16px; }
 html[data-mode="verre"] .top { background: rgba(0,0,0,.35); }
