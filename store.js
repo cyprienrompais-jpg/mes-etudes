@@ -10,11 +10,19 @@ let user = null;          // { id, email }
 let cache = {};           // cache[kind][key] = value
 let chapters = {};        // chapitres privés importés : id -> objet chapitre
 let onError = (m) => console.error(m);
+let sessStatus = "none";  // état de cette session : none | pending | accepted | refused | cut
+let admin = false;        // compte administrateur ?
+let onSession = () => {}; // appelé quand l'état de la session change
+let pollTimer = null;
+let pendingSeen = 0;
 
 export const isCloudConfigured = () => !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 export const getMode = () => mode;
 export const getUser = () => user;
 export const setErrorHandler = (fn) => { onError = fn; };
+export const getSessionStatus = () => (mode === "cloud" ? sessStatus : "accepted");
+export const isAdmin = () => mode === "cloud" && admin;
+export const setSessionHandler = (fn) => { onSession = fn; };
 
 function lsLoad() {
   try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; }
@@ -44,7 +52,9 @@ export async function init() {
     if (data.session) {
       mode = "cloud";
       user = { id: data.session.user.id, email: data.session.user.email };
+      await registerSession();
       await loadCloud();
+      startPolling();
       return { connected: true };
     }
     return { connected: false };
@@ -64,11 +74,57 @@ export function startDemo() {
   try { localStorage.setItem(LS_KEY + "-on", "1"); } catch {}
 }
 
+// Nom lisible de l'appareil (système + navigateur), pour l'espace administrateur
+function deviceLabel() {
+  const ua = navigator.userAgent;
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Appareil";
+  const nav = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "navigateur";
+  return `${os} · ${nav}`;
+}
+
+// Enregistre cette session auprès du serveur : elle doit être acceptée pour accéder aux cours Junia.
+async function registerSession() {
+  sessStatus = "none"; admin = false;
+  try {
+    const r = await sb.rpc("register_session", { p_device: deviceLabel(), p_ua: navigator.userAgent });
+    if (r.error) throw r.error;
+    sessStatus = r.data || "none";
+    const a = await sb.rpc("is_admin");
+    admin = a.data === true;
+  } catch (e) {
+    // Serveur pas encore à jour (fonctions absentes) : on ne bloque pas l'application.
+    if (/register_session|function|schema cache/i.test(e.message || "")) sessStatus = "accepted";
+    else onError("Vérification de la session impossible : " + (e.message || e));
+  }
+}
+
+// Vérifie toutes les 20 s l'état de la session (accord, refus, coupure) et les demandes en attente (administrateur)
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    if (mode !== "cloud" || !sb) return;
+    try {
+      const r = await sb.rpc("my_session_status");
+      if (r.error || !r.data) return;
+      if (r.data !== sessStatus) {
+        const before = sessStatus; sessStatus = r.data;
+        if (sessStatus === "accepted" && before !== "accepted") await loadCloud();
+        onSession(before, sessStatus);
+      }
+      if (admin && sessStatus === "accepted") {
+        const l = await sb.rpc("admin_list_sessions");
+        if (!l.error) { const n = l.data.filter((x) => x.status === "pending").length; if (n > pendingSeen) onSession("pending-admin", String(n)); pendingSeen = n; }
+      }
+    } catch {}
+  }, 20000);
+}
+
 async function loadCloud() {
   cache = {}; chapters = {};
   const { data, error } = await sb.from("user_data").select("kind,key,value");
   if (error) { onError("Chargement impossible : " + error.message); return; }
   for (const r of data) (cache[r.kind] ||= {})[r.key] = r.value;
+  if (sessStatus !== "accepted") return;
   const ch = await sb.from("user_chapters").select("id,data");
   if (ch.error) { onError("Chargement des cours impossible : " + ch.error.message); return; }
   for (const r of ch.data) chapters[r.id] = r.data;
@@ -79,7 +135,9 @@ export async function signIn(email, password) {
   if (error) throw new Error(traduire(error.message));
   mode = "cloud";
   user = { id: data.user.id, email: data.user.email };
+  await registerSession();
   await loadCloud();
+  startPolling();
 }
 
 export async function resetPassword(email) {
@@ -93,10 +151,13 @@ export async function setPassword(password) {
   mode = "cloud";
   user = { id: data.user.id, email: data.user.email };
   history.replaceState(null, "", location.pathname);
+  await registerSession();
   await loadCloud();
+  startPolling();
 }
 
 export async function signOut() {
+  clearInterval(pollTimer); sessStatus = "none"; admin = false; pendingSeen = 0;
   if (mode === "cloud" && sb) await sb.auth.signOut();
   else try { localStorage.removeItem(LS_KEY + "-on"); } catch {}
   user = null; cache = {}; chapters = {};
@@ -161,3 +222,10 @@ export async function listReports() {
   if (error) throw new Error(error.message);
   return data;
 }
+
+// ----- Administration (compte administrateur, session acceptée) -----
+const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw new Error(error.message); return data; };
+export const adminSessions = () => rpc("admin_list_sessions");
+export const adminAccounts = () => rpc("admin_list_accounts");
+export const adminSetSession = (id, status) => rpc("admin_set_session", { p_id: id, p_status: status });
+export const adminSetJunia = (userId, blocked) => rpc("admin_set_junia", { p_user: userId, p_blocked: blocked });

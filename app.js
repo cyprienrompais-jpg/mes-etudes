@@ -10,6 +10,12 @@ import * as V from "./views-cours.js";
 import { viewSemaine } from "./semaine.js";
 
 S.setErrorHandler((m) => toast(m, 4000));
+S.setSessionHandler(async (avant, apres) => {
+  if (avant === "pending-admin") return toast(`${apres} session${apres > 1 ? "s" : ""} en attente d'accord : Réglages › Administration`, 6000);
+  if (apres === "accepted") { toast("Ta session a été acceptée : les cours Junia sont disponibles."); render(); }
+  else if (apres === "refused") { toast("Ta session a été refusée par l'administrateur.", 5000); render(); }
+  else if (apres === "cut") { toast("Ta session a été coupée par l'administrateur.", 5000); await S.signOut(); go("login"); render(); }
+});
 
 // ================= CONNEXION =================
 function viewLogin(mode = S.authLinkType ? "setpwd" : "login") {
@@ -172,10 +178,18 @@ async function viewReglages() {
       <div class="btns"><button class="btn line sm" data-import>Importer un chapitre (.json)</button></div></div>` +
     `<div class="box"><b>Mes signalements d'erreurs</b><div data-reports class="small">Chargement…</div></div>`);
   brancherChoix(el, () => toast("Affichage modifié"));
+  if (S.getMode() === "cloud") {
+    const st = S.getSessionStatus();
+    const etat = st === "accepted" ? "Session acceptée : les cours Junia sont disponibles." : st === "pending" ? "Session en attente d'accord de l'administrateur : les cours Junia restent verrouillés." : st === "refused" ? "Session refusée par l'administrateur." : "";
+    if (etat) el.querySelector("[data-out]").closest(".box").insertAdjacentHTML("afterbegin", `<div class="small" style="margin-bottom:8px">${etat}</div>`);
+    if (S.isAdmin()) el.querySelector("[data-out]").closest(".box").insertAdjacentHTML("afterend", `<div class="box grp click" data-go="admin"><div class="row lig">${SQ("var(--rouge)", IC.check)}<div class="grow"><div style="font-weight:600">Administration</div><div class="small">Sessions, comptes, accès Junia</div></div><span class="chev">›</span></div></div>`);
+    else el.querySelector("[data-import]").closest(".box").remove();
+    el.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  }
   el.querySelector("[data-out]").onclick = async () => { await S.signOut(); go("login"); render(); };
   el.querySelector("[data-install]")?.addEventListener("click", async () => { installEvt.prompt(); installEvt = null; });
   el.querySelector("[data-ics]").onclick = importIcs;
-  el.querySelector("[data-import]").onclick = importChapter;
+  const imp = el.querySelector("[data-import]"); if (imp) imp.onclick = importChapter;
   el.querySelectorAll("[data-delch]").forEach((b) => (b.onclick = () => {
     const m = modal(`<h3>Supprimer ce chapitre ?</h3><p class="small">Il disparaît de l'application. Ta progression est gardée : si tu le réimportes, tu la retrouves.</p><div class="btns"><button class="btn" data-yes>Supprimer</button><button class="btn line" data-close>Annuler</button></div>`);
     m.querySelector("[data-yes]").onclick = async () => { m.close(); try { await S.deleteChapter(b.dataset.delch); viewReglages(); } catch (e) { toast(e.message); } };
@@ -184,6 +198,35 @@ async function viewReglages() {
     const reps = await S.listReports();
     el.querySelector("[data-reports]").innerHTML = reps.length ? reps.map((r) => `<div style="padding:6px 0;border-bottom:1px solid var(--sep)"><b>${esc(CT.getChapter(r.chapter_id)?.titre || r.chapter_id)}</b> · ${esc(r.card || "")}<br>${esc(r.message)}<br><span>${new Date(r.created_at).toLocaleDateString("fr-FR")}</span></div>`).join("") : "Aucun signalement.";
   } catch (e) { el.querySelector("[data-reports]").textContent = "Impossible de charger : " + e.message; }
+}
+
+// ================= ADMINISTRATION =================
+const quand = (iso) => { if (!iso) return "–"; const d = new Date(iso); return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+async function viewAdmin() {
+  if (!S.isAdmin() || S.getSessionStatus() !== "accepted") return mount(top("Administration") + `<p class="small">Réservé à l'administrateur (session acceptée).</p>`);
+  const el = mount(top("Administration") + `<p class="small" data-load>Chargement…</p>`);
+  let sess, comptes;
+  try { [sess, comptes] = await Promise.all([S.adminSessions(), S.adminAccounts()]); }
+  catch (e) { return mount(top("Administration") + `<p class="small">Impossible de charger : ${esc(e.message)}</p>`); }
+  const ligne = (s, boutons) => `<div class="lig"><div class="row"><div class="grow"><div style="font-weight:600">${esc(s.email)}${s.is_current ? " · cette session" : ""}</div><div class="small">${esc(s.device || "appareil inconnu")} · connexion ${quand(s.created_at)} · activité ${quand(s.last_seen)}</div></div>${boutons}</div></div>`;
+  const attente = sess.filter((s) => s.status === "pending"), actives = sess.filter((s) => s.status === "accepted"), histo = sess.filter((s) => s.status !== "pending" && s.status !== "accepted");
+  const nom = { refused: "refusée", cut: "coupée" };
+  const h = top("Administration") +
+    `<div class="label">Sessions en attente (${attente.length})</div>` +
+    (attente.length ? `<div class="box grp">${attente.map((s) => ligne(s, `<button class="btn sm" data-ok="${s.id}">Accepter</button><button class="btn line sm" data-ko="${s.id}">Refuser</button>`)).join("")}</div>` : `<p class="small">Aucune demande en attente.</p>`) +
+    `<div class="label">Sessions actives (${actives.length})</div>` +
+    `<div class="box grp">${actives.map((s) => ligne(s, s.is_current ? "" : `<button class="btn line sm" data-cut="${s.id}">Couper</button>`)).join("")}</div>` +
+    `<div class="label">Comptes</div><div class="box grp">${comptes.map((c) => `<div class="lig"><div class="row"><div class="grow"><div style="font-weight:600">${esc(c.email)}${c.is_admin ? " · administrateur" : ""}</div><div class="small">Créé ${quand(c.created_at)} · Junia ${c.junia_blocked ? "retiré" : "autorisé"}</div></div>${c.is_admin ? "" : `<button class="btn line sm" data-junia="${c.user_id}" data-bloque="${c.junia_blocked ? 0 : 1}">${c.junia_blocked ? "Rendre l'accès" : "Retirer l'accès"}</button>`}</div></div>`).join("")}</div>` +
+    `<div class="label">Historique des refus et coupures</div>` +
+    (histo.length ? `<div class="box grp">${histo.slice(0, 30).map((s) => `<div class="lig"><div class="row"><div class="grow"><div style="font-weight:600">${esc(s.email)} · ${nom[s.status] || s.status}</div><div class="small">${esc(s.device || "")} · ${quand(s.created_at)}</div></div><button class="btn line sm" data-ok="${s.id}">Accepter</button></div></div>`).join("")}</div>` : `<p class="small">Rien pour l'instant.</p>`) +
+    `<div class="btns"><button class="btn line" data-refresh>Actualiser</button></div>`;
+  const e2 = mount(h);
+  const act = (sel, fn) => e2.querySelectorAll(sel).forEach((b) => (b.onclick = async () => { try { await fn(b); toast("Fait"); viewAdmin(); } catch (e) { toast(e.message, 5000); } }));
+  act("[data-ok]", (b) => S.adminSetSession(b.dataset.ok, "accepted"));
+  act("[data-ko]", (b) => S.adminSetSession(b.dataset.ko, "refused"));
+  act("[data-cut]", (b) => S.adminSetSession(b.dataset.cut, "cut"));
+  act("[data-junia]", (b) => S.adminSetJunia(b.dataset.junia, b.dataset.bloque === "1"));
+  e2.querySelector("[data-refresh]").onclick = () => viewAdmin();
 }
 
 async function importChapter() {
@@ -244,12 +287,12 @@ const NAV = [
   ["prog", ICON('<path d="M5 20v-8M12 20V5M19 20v-9"/>'), "Progrès"],
 ];
 const ROUTES = {
-  home: viewHome, dash: viewDash, semaine: viewSemaine, reglages: viewReglages, login: () => go("home"),
+  home: viewHome, dash: viewDash, semaine: viewSemaine, reglages: viewReglages, admin: viewAdmin, login: () => go("home"),
   junia: V.viewJunia, chap: V.viewChapter, play: V.viewPlay, print: V.viewPrint,
   cpge: (fil) => (fil ? V.viewCpgeFil(fil) : V.viewCpge()), lib: V.viewLib, passage: V.viewPassage, todo: V.viewTodo,
   toeic: V.viewToeic, "toeic-niveau": V.viewToeicNiveau, rev: V.viewRev, prog: V.viewProg,
 };
-const SECTION = { home: "home", dash: "home", semaine: "home", reglages: "home", junia: "junia", toeic: "junia", "toeic-niveau": "junia", cpge: "cpge", lib: "cpge", passage: "cpge", todo: "cpge", rev: "rev", prog: "prog" };
+const SECTION = { home: "home", dash: "home", semaine: "home", reglages: "home", admin: "home", junia: "junia", toeic: "junia", "toeic-niveau": "junia", cpge: "cpge", lib: "cpge", passage: "cpge", todo: "cpge", rev: "rev", prog: "prog" };
 
 function render() {
   if (!S.getUser()) return viewLogin();

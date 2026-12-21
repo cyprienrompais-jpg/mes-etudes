@@ -40,7 +40,9 @@ export function viewJunia(matiere) {
     return { m, n: list.length, pct, ds };
   });
   matieres.sort((a, b) => (a.ds && b.ds ? a.ds.start.localeCompare(b.ds.start) : a.ds ? -1 : b.ds ? 1 : a.m.localeCompare(b.m, "fr")));
-  mount(top("Junia", { backBtn: false }) +
+  const st = S.getSessionStatus();
+  const verrou = st === "accepted" ? "" : `<div class="box dashed"><b>${st === "pending" ? "En attente d'accord" : st === "refused" ? "Accès refusé" : "Accès indisponible"}</b><p class="small">${st === "pending" ? "Cette session doit être acceptée par l'administrateur pour afficher les cours Junia. Le TOEIC, le CPGE et les révisions restent disponibles. La page se met à jour dès l'accord." : st === "refused" ? "L'administrateur a refusé cette session : les cours Junia ne sont pas disponibles." : "Reconnecte-toi pour demander l'accès."}</p></div>`;
+  mount(top("Junia", { backBtn: false }) + verrou +
     grp(`<div class="lig click" data-go="toeic"><div class="row">${SQ("var(--ciel)", IC.langue)}<div class="grow"><div style="font-weight:600">Anglais · préparation TOEIC</div><div class="small">Objectif ${TOEIC_INFO.objectif} points (B2)</div></div><span class="chev">›</span></div></div>`) +
     (matieres.length ? `<div class="label">Mes matières</div>` : "") +
     (matieres.length ? grp(matieres.map((x) => `<div class="lig click" data-go="junia/${encodeURIComponent(x.m)}"><div class="row">${SQ(couleurDe(x.m), IC.livre)}<div class="grow"><div style="font-weight:600">${esc(x.m)}</div><div class="small">${x.n} chapitre${x.n > 1 ? "s" : ""} · ${x.pct} % acquis</div></div>${dsTag(x.ds)}<span class="chev">›</span></div><div style="margin:8px 0 2px 42px">${bar(x.pct, x.pct === 100)}</div></div>`).join("")) : "") +
