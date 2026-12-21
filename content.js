@@ -4,7 +4,11 @@ import sommes from "./cpge-sommes.js";
 import { toeicChapters } from "./toeic.js";
 import { annee1, annee2 } from "./cpge-catalog.js";
 
-const BUILTIN = Object.fromEntries([sommes, ...toeicChapters].map((c) => [c.id, c]));
+// Chapitres CPGE rédigés (un fichier c-<id>.js par chapitre). Un fichier qui plante n'empêche pas l'application de démarrer.
+const CPGE_FILES = ["i-dicho", "i-python", "i-tris", "m-complexes", "m-edl", "m-geometrie", "m-inegalites", "m-limites", "m-raisonnement", "m-suites", "m-trigo", "p-arqs", "p-cinematique", "p-energie", "p-filtrage", "p-newton", "p-optique", "p-ordre1", "p-oscill", "p-propagation", "s-analyse", "s-asservis", "s-capteurs", "s-convertisseurs", "s-liaisons", "s-reponses"];
+const cpgeCharges = (await Promise.all(CPGE_FILES.map((f) => import(`./c-${f}.js`).then((m) => m.default).catch((e) => { console.warn("Chapitre CPGE non chargé :", f, e); return null; })))).filter(Boolean);
+
+const BUILTIN = Object.fromEntries([sommes, ...cpgeCharges, ...toeicChapters].map((c) => [c.id, c]));
 
 // Un chapitre CPGE commun à MPSI et PTSI garde une progression séparée par filière :
 // son identifiant de progression est « MPSI~cpge-sommes » ou « PTSI~cpge-sommes ».

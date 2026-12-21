@@ -141,7 +141,7 @@ export function renderQuestion(el, q, onAnswer) {
       done(ok);
     };
   } else if (v.type === "calcul") {
-    el.innerHTML = `<div class="q">${head}<input type="text" data-in inputmode="text" autocomplete="off" placeholder="Ta réponse${v.unite ? " (en " + esc(v.unite) + ")" : ""}"><div class="small">Tu peux écrire par exemple : 1/2, 0,5, √3/2, 2π/3, 3^2.</div><div class="btns"><button class="btn" data-ok>Valider</button></div><div data-fb></div></div>`;
+    el.innerHTML = `<div class="q">${head}<input type="text" data-in inputmode="text" autocomplete="off" placeholder="Ta réponse${v.unite ? " (en " + esc(plainUnit(v.unite)) + ")" : ""}"><div class="small">Tu peux écrire par exemple : 1/2, 0,5, √3/2, 2π/3, 3^2.</div><div class="btns"><button class="btn" data-ok>Valider</button></div><div data-fb></div></div>`;
     const inp = el.querySelector("[data-in]");
     const go = () => {
       const x = evalNumber(inp.value);
@@ -186,6 +186,12 @@ export function feedbackHtml(r) {
 
 // Enchaîne une série de questions.
 // immediate = true : correction après chaque question (révision) ; false : correction à la fin (compréhension).
+// Unité lisible dans un champ de saisie : 10^{8} m·s^{-1} -> 10⁸ m·s⁻¹
+const SUP = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻", "−": "⁻", "+": "⁺" };
+function plainUnit(u) {
+  return String(u).replace(/\^\{([^}]*)\}/g, (_, e) => [...e].map((c) => SUP[c] ?? c).join("")).replace(/_\{([^}]*)\}/g, "$1").replace(/\{\{([^|/]+)[|/]([^}]+)\}\}/g, "$1/$2");
+}
+
 export function runQuiz(el, questions, { immediate = true, titre = "", onDone = () => {}, onRetry = null, onScore = () => {} } = {}) {
   const results = [];
   let i = 0;

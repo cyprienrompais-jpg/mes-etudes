@@ -32,6 +32,21 @@ function fractions(s) {
   return out;
 }
 
+// Exposants x^{…} et indices u_{…}, accolades imbriquées acceptées (e^{−x^{2}}).
+function supsub(s) {
+  let out = "", i = 0;
+  while (i < s.length) {
+    if ((s[i] === "^" || s[i] === "_") && s[i + 1] === "{") {
+      let j = i + 2, d = 0;
+      for (; j < s.length; j++) { if (s[j] === "{") d++; else if (s[j] === "}") { if (d === 0) break; d--; } }
+      if (j >= s.length) { out += s.slice(i); break; }
+      const tag = s[i] === "^" ? "sup" : "sub";
+      out += `<${tag}>${supsub(s.slice(i + 2, j))}</${tag}>`; i = j + 1;
+    } else out += s[i++];
+  }
+  return out;
+}
+
 export function md(text) {
   let s = fractions(esc(text));
   for (let i = 0; i < 3; i++) {
@@ -41,7 +56,7 @@ export function md(text) {
   s = s.replace(/([ΣΠ])\[([^;\]]+);([^\]]+)\]/g, (_, sym, lo, hi) => `<span class="sum"><span>${hi}</span><span class="sig">${sym}</span><span>${lo}</span></span>`);
   // C[n;k] -> coefficient binomial « k parmi n »
   s = s.replace(/C\[([^;\]]+);([^\]]+)\]/g, (_, n, k) => `<span class="binom">(<span class="fr nb"><span>${n}</span><span>${k}</span></span>)</span>`);
-  s = s.replace(/\^\{([^}]*)\}/g, "<sup>$1</sup>").replace(/_\{([^}]*)\}/g, "<sub>$1</sub>");
+  s = supsub(s);
   s = s.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
   return s.replace(/\n/g, "<br>");
 }
