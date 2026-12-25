@@ -290,20 +290,92 @@ export function viewLib(fil, q = "") {
   inp.oninput = () => { el.querySelector("[data-res]").innerHTML = render(inp.value); el.querySelectorAll("[data-res] [data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go))); };
 }
 
+const NB_PASSAGE = { Maths: 16, "Physique-chimie": 12, SII: 6, Informatique: 6 };
+const DUREE_PASSAGE = 3600; // secondes
+
+// Tire les questions d'une matière, à tour de rôle dans les tests finaux de ses chapitres.
+function tirePassage(chs, n) {
+  const piles = shuffle(chs.map((ch) => ({ ch, qs: shuffle(ch.testFinal.slice()) })));
+  const res = [];
+  while (res.length < n && piles.some((p) => p.qs.length)) {
+    for (const p of piles) if (res.length < n && p.qs.length) res.push({ ch: p.ch, q: p.qs.pop() });
+  }
+  return res;
+}
+
 export function viewPassage(fil) {
   S.set("settings", `passage-propose-${fil}`, true);
   const parMat = Object.entries(TEST_PASSAGE).map(([m, ids]) => {
     const chs = ids.map((id) => CT.getChapter(`${fil}~${id}`)).filter(Boolean);
-    const ok = chs.filter((c) => P.chapterPct(c) === 100).length;
-    return { m, total: ids.length, rediges: chs.length, ok };
+    return { m, chs, total: ids.length, ok: chs.filter((c) => P.chapterPct(c) === 100).length, n: NB_PASSAGE[m] || 6 };
   });
-  const total = parMat.reduce((s, x) => s + x.total, 0), ok = parMat.reduce((s, x) => s + x.ok, 0), red = parMat.reduce((s, x) => s + x.rediges, 0);
+  const total = parMat.reduce((s, x) => s + x.total, 0), ok = parMat.reduce((s, x) => s + x.ok, 0);
   const pct = Math.round((100 * ok) / total);
-  mount(top("Test de passage") +
-    `<p>Facultatif. Il porte sur les notions de 1re année qui servent en 2e année : environ 40 questions en 1 h, découpées par matière. Réussite : <b>70 % au total</b> et <b>50 % dans chaque matière</b>.</p>` +
+  const last = S.get("settings", `passage-${fil}`);
+  const el = mount(top("Test de passage") +
+    `<p>Facultatif. Il porte sur les notions de 1re année qui servent en 2e année : ${parMat.reduce((s, x) => s + x.n, 0)} questions en 1 h, sans correction avant la fin. Réussite : <b>70 % au total</b> et <b>50 % dans chaque matière</b>.</p>` +
+    (last ? `<div class="box ${last.ok ? "ok" : "warn"}"><b>Dernier essai : ${last.pct} % · ${last.ok ? "réussi" : "pas encore"}</b><div class="small">Le ${new Date(last.date).toLocaleDateString("fr-FR")}</div></div>` : "") +
     `<div class="box"><b>Notions de 1re année acquises : ${pct} %</b><div class="small">Conseillé : au moins 80 % avant de tenter le test.</div><div style="margin-top:8px">${bar(pct, pct >= 80)}</div></div>` +
-    parMat.map((x) => `<div class="box"><div class="row"><div class="grow"><b>${esc(x.m)}</b><div class="small">${x.ok}/${x.total} acquis · ${x.rediges}/${x.total} rédigés</div></div></div></div>`).join("") +
-    `<div class="box dashed"><b>Questions en cours de rédaction.</b><p class="small">Le test sera disponible quand les chapitres concernés seront rédigés (${red}/${total} pour l'instant). Les notions ratées passeront en « à revoir », en tête de tes révisions.</p></div>`);
+    parMat.map((x) => `<div class="box"><div class="row"><div class="grow"><b>${esc(x.m)}</b><div class="small">${x.n} questions · ${x.ok}/${x.total} chapitres acquis</div></div></div></div>`).join("") +
+    `<div class="btns"><button class="btn" data-start>Commencer le test (1 h)</button></div>` +
+    `<p class="small">Si tu quittes l'écran pendant le test, il faudra le recommencer.</p>`);
+  el.querySelector("[data-start]").onclick = () => lancePassage(fil, parMat);
+}
+
+function lancePassage(fil, parMat) {
+  const liste = parMat.flatMap((x) => tirePassage(x.chs, x.n).map((e) => ({ ...e, m: x.m })));
+  const res = liste.map(() => null);
+  const fin = Date.now() + DUREE_PASSAGE * 1000;
+  const el = mount(top("Test de passage") + `<div class="small" data-temps></div><div class="card"><div data-zone></div></div>`);
+  const zone = el.querySelector("[data-zone]"), temps = el.querySelector("[data-temps]");
+  let i = 0, fini = false;
+  const tic = () => {
+    if (fini || !zone.isConnected) return clearInterval(minuteur);
+    const r = Math.max(0, Math.round((fin - Date.now()) / 1000));
+    temps.textContent = `Temps restant : ${Math.floor(r / 60)} min ${String(r % 60).padStart(2, "0")} s`;
+    if (r === 0) bilan();
+  };
+  const minuteur = setInterval(tic, 1000);
+
+  function question() {
+    if (fini) return;
+    if (i >= liste.length) return bilan();
+    zone.innerHTML = `<div class="small">${esc(liste[i].m)} · question ${i + 1} sur ${liste.length}</div><div data-q></div><div class="btns"><button class="btn line sm" data-passer>Passer</button></div>`;
+    const k = i;
+    const v = renderQuestion(zone.querySelector("[data-q]"), liste[k].q, (r) => { res[k] = r; suite(k); });
+    zone.querySelector("[data-passer]").onclick = () => { if (res[k]) return; res[k] = { correct: false, v, answer: "", passee: true }; suite(k); };
+  }
+  function suite(k) { if (k !== i) return; i++; setTimeout(question, 200); }
+
+  function bilan() {
+    if (fini) return;
+    fini = true; clearInterval(minuteur); temps.textContent = "";
+    const mats = parMat.map((x) => {
+      const idx = liste.map((e, k) => k).filter((k) => liste[k].m === x.m);
+      const bons = idx.filter((k) => res[k]?.correct).length;
+      return { m: x.m, bons, n: idx.length, pct: idx.length ? Math.round((100 * bons) / idx.length) : 0 };
+    });
+    const bons = res.filter((r) => r?.correct).length;
+    const pct = Math.round((100 * bons) / liste.length);
+    const reussi = pct >= 70 && mats.every((x) => x.pct >= 50);
+    S.set("settings", `passage-${fil}`, { pct, ok: reussi, date: P.today(), mats: mats.map(({ m, pct }) => ({ m, pct })) });
+    // Chapitre raté (au moins la moitié de ses questions fausses) : ses notions passent « à revoir ».
+    const parCh = new Map();
+    liste.forEach((e, k) => { const c = parCh.get(e.ch.id) || { ch: e.ch, n: 0, faux: 0 }; c.n++; if (!res[k]?.correct) c.faux++; parCh.set(e.ch.id, c); });
+    const rates = [...parCh.values()].filter((c) => c.faux * 2 >= c.n);
+    rates.forEach((c) => c.ch.notions.forEach((n) => P.reviewAnswer(`${c.ch.id}::${n.id}`, false)));
+    zone.innerHTML = `<div class="score ${reussi ? "ok" : "ko"}">${pct} %</div><p style="text-align:center">${reussi ? "Test réussi." : "Pas encore : il faut 70 % au total et 50 % dans chaque matière."}</p>` +
+      mats.map((x) => `<div class="box ${x.pct >= 50 ? "ok" : "warn"}"><b>${esc(x.m)} : ${x.bons}/${x.n}</b>${bar(x.pct, x.pct >= 50)}</div>`).join("") +
+      (rates.length ? `<div class="box"><b>Chapitres mis « à revoir »</b><ul class="list">${rates.map((c) => `<li>${esc(c.ch.titre)}</li>`).join("")}</ul></div>` : "") +
+      `<h3>Correction</h3>` + liste.map((e, k) => {
+        const r = res[k];
+        const corps = r && !r.passee ? feedbackHtml(r) : `<div class="fb bad"><b>${r ? "Question passée." : "Sans réponse (temps écoulé)."}</b>${r?.v.explication ? `<div class="expl">${md(r.v.explication)}</div>` : ""}</div>`;
+        return `<div class="box"><div class="small">Question ${k + 1} · ${esc(e.ch.titre)}</div><div>${md(r?.v.enonce || "")}</div>${corps}</div>`;
+      }).join("") +
+      `<div class="btns"><button class="btn" data-fin>Terminer</button></div>`;
+    zone.querySelector("[data-fin]").onclick = () => go(`cpge/${fil}`);
+  }
+  tic(); question();
 }
 
 // ================= TOEIC =================
