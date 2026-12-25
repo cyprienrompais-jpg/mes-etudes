@@ -3,7 +3,8 @@ import * as S from "./store.js";
 import * as P from "./progress.js";
 import * as PL from "./planning.js";
 import * as CT from "./content.js";
-import { APP_NAME } from "./config.js";
+import * as CFG from "./config.js";
+const { APP_NAME } = CFG;
 import { esc } from "./render.js";
 import { top, mount, go, toast, modal, tag, readFile, $app, SQ, IC } from "./ui.js";
 import * as V from "./views-cours.js";
@@ -28,6 +29,12 @@ function viewLogin(mode = S.authLinkType ? "setpwd" : "login") {
       <label>Mot de passe (8 caractères minimum)</label><input type="password" data-p1 autocomplete="new-password">
       <label>Confirme le mot de passe</label><input type="password" data-p2 autocomplete="new-password">
       <div class="err" data-err></div><button class="btn full" data-setpwd>Valider</button></div>`;
+  } else if (mode === "signup" && CFG.INSCRIPTION_OUVERTE) {
+    form = `<div class="box"><b>Créer un compte</b><label>Adresse e-mail</label><input type="email" data-email autocomplete="email">
+      <label>Mot de passe (8 caractères minimum)</label><input type="password" data-p1 autocomplete="new-password">
+      <label>Confirme le mot de passe</label><input type="password" data-p2 autocomplete="new-password">
+      <div class="err" data-err></div><button class="btn full" data-signup>Créer mon compte</button><div class="btns"><button class="btn line sm" data-login>Retour</button></div>
+      <p class="small">L'application enregistre ton adresse e-mail, ta progression et ton planning importé. L'accès aux cours Junia demande en plus l'accord de l'administrateur.</p></div>`;
   } else if (mode === "forgot") {
     form = `<div class="box"><b>Mot de passe oublié</b><label>Adresse e-mail</label><input type="email" data-email autocomplete="email">
       <div class="err" data-err></div><button class="btn full" data-forgot>Recevoir un lien</button><div class="btns"><button class="btn line sm" data-login>Retour</button></div></div>`;
@@ -36,7 +43,7 @@ function viewLogin(mode = S.authLinkType ? "setpwd" : "login") {
       <label>Mot de passe</label><input type="password" data-pwd autocomplete="current-password">
       <div class="err" data-err></div><button class="btn full" data-signin>Se connecter</button>
       <div class="btns"><button class="btn line sm" data-forgotlink>Mot de passe oublié</button></div>
-      <p class="small">Les comptes sont créés sur invitation. Pour obtenir un accès, demande à l'administrateur de l'application.</p></div>`;
+      ${CFG.INSCRIPTION_OUVERTE ? `<div class="btns"><button class="btn line sm" data-signuplink>Créer un compte</button></div>` : `<p class="small">Les comptes sont créés sur invitation. Pour obtenir un accès, demande à l'administrateur de l'application.</p>`}</div>`;
   }
   const el = mount(`<div style="padding-top:12vh"><h1 style="font-size:30px;margin:0 0 4px">${esc(APP_NAME)}</h1><p style="margin:0 0 24px">Cours, révisions et tableau de bord.</p>${form}</div>`);
   document.getElementById("nav").innerHTML = "";
@@ -47,6 +54,18 @@ function viewLogin(mode = S.authLinkType ? "setpwd" : "login") {
   el.querySelector("[data-signin]")?.addEventListener("click", async () => {
     try { await S.signIn(el.querySelector("[data-email]").value.trim(), el.querySelector("[data-pwd]").value); go("home"); render(); }
     catch (e) { err(e.message); }
+  });
+  el.querySelector("[data-signuplink]")?.addEventListener("click", () => viewLogin("signup"));
+  el.querySelector("[data-signup]")?.addEventListener("click", async (ev) => {
+    const mail = el.querySelector("[data-email]").value.trim(), a = el.querySelector("[data-p1]").value, b = el.querySelector("[data-p2]").value;
+    if (!/^\S+@\S+\.\S+$/.test(mail)) return err("Adresse e-mail incomplète.");
+    if (a.length < 8) return err("8 caractères minimum.");
+    if (a !== b) return err("Les deux mots de passe sont différents.");
+    const bouton = ev.currentTarget; bouton.disabled = true; err("");
+    try {
+      if (await S.signUp(mail, a)) { toast("Vérifie tes e-mails : ouvre le lien pour confirmer ton compte.", 6000); viewLogin("login"); }
+      else { go("home"); render(); }
+    } catch (e) { bouton.disabled = false; err(e.message); }
   });
   el.querySelector("[data-pwd]")?.addEventListener("keydown", (e) => { if (e.key === "Enter") el.querySelector("[data-signin]").click(); });
   el.querySelector("[data-forgot]")?.addEventListener("click", async () => {

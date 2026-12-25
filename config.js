@@ -7,4 +7,8 @@
 export const SUPABASE_URL = "https://sllqezpmbbeicjcvpewn.supabase.co";
 export const SUPABASE_ANON_KEY = "sb_publishable_qf88zY4pEsyYl2NIJOhgVw_0lMIoIwY";
 
+// Inscription libre : passer à true seulement après avoir activé les inscriptions dans Supabase
+// (Authentication → Sign In / Providers → Allow new users to sign up).
+export const INSCRIPTION_OUVERTE = false;
+
 export const APP_NAME = "Mes Études";

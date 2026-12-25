@@ -140,6 +140,19 @@ export async function signIn(email, password) {
   startPolling();
 }
 
+// Inscription (seulement si elle est ouverte). Renvoie true si l'e-mail doit encore être confirmé.
+export async function signUp(email, password) {
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+  if (error) throw new Error(traduire(error.message));
+  if (!data.session) return true;
+  mode = "cloud";
+  user = { id: data.user.id, email: data.user.email };
+  await registerSession();
+  await loadCloud();
+  startPolling();
+  return false;
+}
+
 export async function resetPassword(email) {
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
   if (error) throw new Error(traduire(error.message));
@@ -168,6 +181,9 @@ function traduire(m) {
   if (/Email not confirmed/i.test(m)) return "Adresse e-mail pas encore confirmée.";
   if (/Password should be at least/i.test(m)) return "Le mot de passe doit faire au moins 8 caractères.";
   if (/failed to fetch|network|load failed/i.test(m)) return "Serveur injoignable. Vérifie ta connexion internet et réessaie.";
+  if (/already registered/i.test(m)) return "Un compte existe déjà avec cette adresse.";
+  if (/signups? (are )?(not allowed|disabled)/i.test(m)) return "Les inscriptions sont fermées pour le moment.";
+  if (/not authorized|sending confirmation/i.test(m)) return "L'e-mail de confirmation n'a pas pu être envoyé. Préviens l'administrateur.";
   if (/rate limit/i.test(m)) return "Trop de tentatives, réessaie dans quelques minutes.";
   return m;
 }
