@@ -5,7 +5,7 @@ import { toeicChapters } from "./toeic.js";
 import { annee1, annee2 } from "./cpge-catalog.js";
 
 // Chapitres CPGE rédigés (un fichier c-<id>.js par chapitre). Un fichier qui plante n'empêche pas l'application de démarrer.
-const CPGE_FILES = ["i-dicho", "i-python", "i-tris", "m-complexes", "m-derivation", "m-edl", "m-fonctions", "m-geometrie", "m-integration", "m-inegalites", "m-limites", "m-polynomes", "m-matrices-sys", "m-dl", "m-ev", "m-matrices", "m-det", "m-raisonnement", "m-suites", "m-trigo", "p-arqs", "p-cinematique", "p-energie", "p-filtrage", "p-newton", "p-optique", "p-ordre1", "p-oscill", "p-propagation", "s-analyse", "s-asservis", "s-capteurs", "s-convertisseurs", "s-liaisons", "s-reponses"];
+const CPGE_FILES = ["i-dicho", "i-python", "i-tris", "m-complexes", "m-derivation", "m-edl", "m-fonctions", "m-geometrie", "m-integration", "m-inegalites", "m-limites", "m-polynomes", "m-matrices-sys", "m-dl", "m-ev", "m-matrices", "m-det", "m-raisonnement", "m-suites", "m-trigo", "p-arqs", "p-cinematique", "p-energie", "p-filtrage", "p-newton", "p-optique", "p-ordre1", "p-oscill", "p-propagation", "s-analyse", "s-asservis", "s-capteurs", "s-convertisseurs", "s-liaisons", "m-denombrement", "m-proba", "m-series", "s-reponses"];
 const cpgeCharges = (await Promise.all(CPGE_FILES.map((f) => import(`./c-${f}.js`).then((m) => m.default).catch((e) => { console.warn("Chapitre CPGE non chargé :", f, e); return null; })))).filter(Boolean);
 
 const BUILTIN = Object.fromEntries([sommes, ...cpgeCharges, ...toeicChapters].map((c) => [c.id, c]));
